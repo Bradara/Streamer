@@ -11,6 +11,8 @@ Every provider is a class with:
     kinds                       -> the kinds search() supports
 
 item = {'id', 'title', 'kind', 'plot', 'thumb', 'year'}
+       optional: 'info' (grey text after the title), 'imdb' (tt... for TMDB information),
+                 'meta_title' (False keeps the provider's title instead of TMDB's)
 file = {'name', 'size', 'kind', 'oindex' (index in .torrent or None), 'url' (direct http or None),
         'torrent' (optional: this file's own torrent, when an item has several)}
 oindex None with a torrent: Elementum picks the video itself (single-video torrents).

@@ -73,6 +73,7 @@ class Yts(Provider):
                 "thumb": m.get("medium_cover_image") or "",
                 "year": str(m.get("year") or ""),
                 "info": "  ".join(info),
+                "imdb": m.get("imdb_code") or "",
             })
         has_more = page * PAGE_SIZE < (data.get("movie_count") or 0)
         return items, has_more

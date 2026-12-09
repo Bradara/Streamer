@@ -63,6 +63,8 @@ class Eztv(Provider):
                 "thumb": _thumb(t),
                 "year": "",
                 "info": "S:%s" % t.get("seeds", 0),
+                "imdb": _tt(t.get("imdb_id")),
+                "meta_title": False,  # an episode: keep its name, the plot holds the file name
             })
         has_more = page * PAGE_SIZE < (data.get("torrents_count") or 0)
         return items, has_more
@@ -86,6 +88,7 @@ class Eztv(Provider):
                 "thumb": (s.get("i") or {}).get("imageUrl", ""),
                 "year": str(s.get("y") or ""),
                 "info": "",
+                "imdb": s["id"],
             })
         return items, False
 
@@ -127,6 +130,7 @@ class Eztv(Provider):
                 "title": ("Сезон %d" % s) if s else "Други",
                 "kind": VIDEO, "plot": "", "thumb": "", "year": "",
                 "info": "%d торента" % n,
+                "imdb": imdb, "meta_title": False,
             } for s, n in sorted(seasons.items(), reverse=True)]
             return {"items": items}
 

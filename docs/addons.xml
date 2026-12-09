@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-<addon id="plugin.video.streamer" name="Streamer" version="0.7.0" provider-name="Atanas Nikolov">
+<addon id="plugin.video.streamer" name="Streamer" version="0.8.0" provider-name="Atanas Nikolov">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="plugin.video.elementum" optional="true"/>
@@ -16,7 +16,8 @@
         <description lang="en_GB">Browse torrent provider catalogs by category. Video and music stream via Elementum; books (EPUB, FB2, TXT, CBZ) are downloaded and read in a built-in reader that remembers your position.</description>
         <platform>all</platform>
         <license>MIT; resources/lib/tts/edge_drm.py: LGPL-3.0</license>
-        <news>0.7.0 - Нови доставчици YTS (филми) и EZTV (сериали); изборът на доставчик е на началния екран; търсене във всички; търсенето на видео в rutor е само във филми и сериали.
+        <news>0.8.0 - Информация за филмите и сериалите от TMDB на български: заглавие, резюме, жанрове, рейтинг, постер, фон и актьори (нужен е безплатен API ключ).
+0.7.0 - Нови доставчици YTS (филми) и EZTV (сериали); изборът на доставчик е на началния екран; търсене във всички; търсенето на видео в rutor е само във филми и сериали.
 0.6.0 - Субтитри: нови източници subsbg.com и OpenSubtitles.com (с API ключ; търсене и по хеш на файла).
 0.5.1 - Български субтитри и от бутона „Субтитри“ в плейъра (с разширението „Streamer: български субтитри“).
 0.5.0 - Български субтитри: автоматично търсене в subs.sab.bz и subsunacs.net по IMDb и релийза на пуснатия файл.

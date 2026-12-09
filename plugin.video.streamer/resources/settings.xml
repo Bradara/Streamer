@@ -19,6 +19,13 @@
         <setting id="prov_archive_org" type="bool" label="Включен" default="true"/>
         <setting id="ia_playback" type="enum" label="Начин на пускане" values="Торент през Elementum|Директно (HTTP)" default="0" visible="eq(-1,true)"/>
     </category>
+    <category label="Информация (TMDB)">
+        <setting label="Заглавия, резюмета, постери и актьори от themoviedb.org" type="lsep"/>
+        <setting id="tmdb_enabled" type="bool" label="Включена" default="true"/>
+        <setting id="tmdb_key" type="text" label="API ключ (v3) или Read Access Token (v4)" default=""/>
+        <setting id="tmdb_lang" type="enum" label="Език" values="Български|Английски" default="0"/>
+        <setting id="tmdb_titles" type="bool" label="Заглавията в списъците от TMDB" default="true"/>
+    </category>
     <category label="Субтитри">
         <setting id="subs_auto" type="bool" label="Автоматично зареждане на български субтитри" default="true"/>
         <setting id="subs_notify" type="bool" label="Известие кои субтитри са заредени" default="true"/>

@@ -32,11 +32,14 @@ def url_for(**params):
     return BASE_URL + "?" + urllib.parse.urlencode(params)
 
 
-def add_dir(label, url, thumb=None, plot="", folder=True, playable=False, context=None, info_type="video"):
+def add_dir(label, url, thumb=None, plot="", folder=True, playable=False, context=None, info_type="video",
+            meta=None, file_name=None):
     li = xbmcgui.ListItem(label)
     if thumb:
         li.setArt({"thumb": thumb, "icon": thumb, "poster": thumb})
-    if plot:
+    if meta:
+        apply_meta(li, meta, file_name)
+    if plot and not (meta and meta["plot"]):
         if info_type == "music":
             li.getMusicInfoTag().setComment(plot)
         else:
@@ -62,6 +65,81 @@ def provider(provider_id=None):
     provider_id = provider_id or CURRENT_PROVIDER or enabled_providers()[0].id
     return get_provider(provider_id, base_url=kodi.setting(provider_id + "_url"),
                         cache_dir=os.path.join(kodi.PROFILE, "cache"))
+
+
+# ------------------------------------------------------------------ film information (TMDB)
+
+def tmdb():
+    """The TMDB client, or None when switched off or there is no key."""
+    from . import meta
+    key = kodi.setting("tmdb_key").strip()
+    if not key or not kodi.setting_bool("tmdb_enabled", True):
+        return None
+    lang = "en-US" if kodi.setting_int("tmdb_lang", 0) == 1 else "bg-BG"
+    return meta.Tmdb(key, lang, cache_dir=os.path.join(kodi.PROFILE, "cache"))
+
+
+def fetch_meta(imdbs):
+    """{imdb: info} for the given IMDb ids; empty when TMDB is off or fails."""
+    from . import meta
+    client = tmdb()
+    if not client:
+        return {}
+    try:
+        return client.lookup_many(imdbs)
+    except meta.AuthError:
+        kodi.notify("TMDB не приема API ключа, проверете го в настройките")
+    except Exception as e:
+        kodi.log("TMDB lookup failed: %r" % e, error=True)
+    return {}
+
+
+def apply_meta(li, m, file_name=None):
+    """Fill a ListItem from TMDB info. file_name: an episode file of a show (season/episode from it)."""
+    tag = li.getVideoInfoTag()
+    episode = None
+    if m["kind"] == "tv":
+        from .subtitles.release import season_episode
+        episode = season_episode(file_name) if file_name else None
+        tag.setTvShowTitle(m["title"])
+        if episode and episode[0] is not None:
+            tag.setMediaType("episode")
+            tag.setSeason(episode[0])
+            if episode[1] is not None:
+                tag.setEpisode(episode[1])
+        else:
+            tag.setMediaType("tvshow")
+    else:
+        tag.setMediaType("movie")
+    if not file_name or m["kind"] == "movie":
+        tag.setTitle(m["title"])
+    tag.setOriginalTitle(m["original_title"])
+    if m["plot"]:
+        tag.setPlot(m["plot"])
+    if m["tagline"]:
+        tag.setTagLine(m["tagline"])
+    if m["year"]:
+        tag.setYear(m["year"])
+    if m["premiered"]:
+        tag.setPremiered(m["premiered"])
+    tag.setGenres(m["genres"])
+    tag.setCountries(m["countries"])
+    tag.setStudios(m["studios"])
+    tag.setDirectors(m["directors"])
+    if m["rating"]:
+        tag.setRating(m["rating"], m["votes"], "themoviedb", True)
+    if m["duration"]:
+        tag.setDuration(m["duration"])
+    tag.setIMDBNumber(m["imdb"])
+    tag.setUniqueIDs({"imdb": m["imdb"], "tmdb": str(m["tmdb"])}, "imdb")
+    tag.setCast([xbmc.Actor(c["name"], c["role"], c["order"], c["thumb"]) for c in m["cast"]])
+    art = {}
+    if m["poster"]:
+        art.update({"poster": m["poster"], "thumb": m["poster"], "icon": m["poster"]})
+    if m["fanart"]:
+        art["fanart"] = m["fanart"]
+    if art:
+        li.setArt(art)
 
 
 def elementum_port():
@@ -115,15 +193,22 @@ def provider_menu():
 
 
 def list_items(items, has_more, next_url, kind, finish=True):
+    infos = fetch_meta([it.get("imdb") for it in items]) if kind == VIDEO else {}
+    use_titles = kodi.setting_bool("tmdb_titles", True)
     for it in items:
-        label = it["title"] + (" (%s)" % it["year"] if it.get("year") else "")
+        m = infos.get(it.get("imdb"))
+        title = it["title"]
+        if m and use_titles and it.get("meta_title", True) and m["title"]:
+            title = m["title"]
+        label = title + (" (%s)" % it["year"] if it.get("year") else "")
         if it.get("info"):
             label += "  [COLOR grey]%s[/COLOR]" % it["info"]
         params = {"action": "item", "id": it["id"], "kind": kind, "title": it["title"], "thumb": it.get("thumb", "")}
         if it.get("p"):
             label = "[COLOR grey][%s][/COLOR] %s" % (BY_ID[it["p"]].name.split(" (")[0], label)
             params["p"] = it["p"]
-        add_dir(label, url_for(**params), thumb=it.get("thumb"), plot=it.get("plot", ""))
+        add_dir(label, url_for(**params), thumb=it.get("thumb"), plot=it.get("plot", ""), meta=m,
+                file_name=None if it.get("meta_title", True) else it.get("plot"))
     if has_more and next_url:
         add_dir("[B]Следваща страница >>[/B]", next_url)
     if finish:
@@ -190,6 +275,7 @@ def item(item_id, kind, title, thumb):
         return
     thumb = data.get("thumb") or thumb
     plot = data.get("plot", "")
+    m = fetch_meta([data.get("imdb")]).get(data.get("imdb")) if kind == VIDEO else None
     # book categories often hold audiobooks too, so show both there
     wanted = (BOOK, AUDIO) if kind == BOOK else (kind,)
     files = [f for f in data["files"] if f["kind"] in wanted] or data["files"]
@@ -221,13 +307,14 @@ def item(item_id, kind, title, thumb):
                           "imdb": data.get("imdb") or "", "size": f.get("size") or 0}
             url = url_for(action="play", url=f["url"] or "", torrent=torrent, oindex=oindex, **params)
             add_dir(label, url, thumb=thumb or None, plot=plot, folder=False, playable=True,
-                    info_type="music" if f["kind"] == AUDIO else "video")
+                    info_type="music" if f["kind"] == AUDIO else "video",
+                    meta=m if f["kind"] == VIDEO else None, file_name=os.path.basename(f["name"]))
         else:
             add_dir(label, url_for(action="getbook", id=item_id, name=f["name"], url=f["url"] or "",
                                    torrent=torrent, oindex=oindex, path=f.get("path", ""),
                                    size=f.get("size") or 0),
                     thumb=thumb or None, plot=plot, folder=False)
-    xbmcplugin.setPluginCategory(HANDLE, title)
+    xbmcplugin.setPluginCategory(HANDLE, m["title"] if m and m["title"] else title)
     end(KIND_CONTENT.get(kind, "files"))
 
 
