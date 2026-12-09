@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="service.subtitles.streamer" name="Streamer: български субтитри" version="1.0.0" provider-name="Atanas Nikolov">
+    <requires>
+        <import addon="xbmc.python" version="3.0.1"/>
+        <import addon="plugin.video.streamer" version="0.5.1"/>
+    </requires>
+    <extension point="xbmc.subtitle.module" library="service.py"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="bg_BG">Български субтитри от subs.sab.bz, subsunacs.net, subsbg.com и OpenSubtitles.com в бутона „Субтитри“ на плейъра.</summary>
+        <summary lang="en_GB">Bulgarian subtitles from subs.sab.bz and subsunacs.net in the player's Subtitles button.</summary>
+        <description lang="bg_BG">Търси български субтитри за пуснатото видео. За видео, пуснато от Streamer, разпознава точния релийз (IMDb, релийз група, източник, кадри в секунда). За друго видео използва заглавието, годината, сезона и епизода, които Kodi знае.</description>
+        <description lang="en_GB">Searches Bulgarian subtitles for the playing video. For videos started from Streamer it recognises the exact release (IMDb, release group, source, frame rate); for other videos it uses what Kodi knows about them.</description>
+        <platform>all</platform>
+        <license>MIT</license>
+        <news>1.0.0 - Първа версия.</news>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
+    </extension>
+</addon>

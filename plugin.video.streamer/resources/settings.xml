@@ -19,6 +19,11 @@
         <setting label="Източници" type="lsep"/>
         <setting id="subs_sab" type="bool" label="subs.sab.bz" default="true"/>
         <setting id="subs_unacs" type="bool" label="subsunacs.net" default="true"/>
+        <setting id="subs_subsbg" type="bool" label="subsbg.com" default="true"/>
+        <setting label="OpenSubtitles.com (ползва се, ако има API ключ)" type="lsep"/>
+        <setting id="os_apikey" type="text" label="API ключ" default=""/>
+        <setting id="os_user" type="text" label="Потребител" default=""/>
+        <setting id="os_pass" type="text" option="hidden" label="Парола" default=""/>
         <setting label="Поддръжка на RAR архиви (инсталира vfs.libarchive)" type="action" action="InstallAddon(vfs.libarchive)"/>
     </category>
     <category label="Четец">

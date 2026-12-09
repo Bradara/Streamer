@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-<addon id="plugin.video.streamer" name="Streamer" version="0.5.0" provider-name="Atanas Nikolov">
+<addon id="plugin.video.streamer" name="Streamer" version="0.6.0" provider-name="Atanas Nikolov">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="plugin.video.elementum" optional="true"/>
@@ -16,7 +16,9 @@
         <description lang="en_GB">Browse torrent provider catalogs by category. Video and music stream via Elementum; books (EPUB, FB2, TXT, CBZ) are downloaded and read in a built-in reader that remembers your position.</description>
         <platform>all</platform>
         <license>MIT; resources/lib/tts/edge_drm.py: LGPL-3.0</license>
-        <news>0.5.0 - Български субтитри: автоматично търсене в subs.sab.bz и subsunacs.net по IMDb и релийза на пуснатия файл.
+        <news>0.6.0 - Субтитри: нови източници subsbg.com и OpenSubtitles.com (с API ключ; търсене и по хеш на файла).
+0.5.1 - Български субтитри и от бутона „Субтитри“ в плейъра (с разширението „Streamer: български субтитри“).
+0.5.0 - Български субтитри: автоматично търсене в subs.sab.bz и subsunacs.net по IMDb и релийза на пуснатия файл.
 0.4.1 - Поправка: книгите от торенти се изчакват да се свалят изцяло и се проверява размерът им.
 0.4.0 - Четец: изглед на две страници, илюстрации и корица от EPUB/FB2, четене на глас (Microsoft Edge).
 0.3.0 - Музика: автоматично пускане на следващата песен; книги от торенти: автоматично задаване на папка за сваляне в Elementum.
@@ -43,6 +45,26 @@
         <description lang="en_GB">Install this repository to receive Streamer updates automatically.</description>
         <platform>all</platform>
         <license>MIT</license>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
+    </extension>
+</addon>
+
+<addon id="service.subtitles.streamer" name="Streamer: български субтитри" version="1.0.0" provider-name="Atanas Nikolov">
+    <requires>
+        <import addon="xbmc.python" version="3.0.1"/>
+        <import addon="plugin.video.streamer" version="0.5.1"/>
+    </requires>
+    <extension point="xbmc.subtitle.module" library="service.py"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="bg_BG">Български субтитри от subs.sab.bz, subsunacs.net, subsbg.com и OpenSubtitles.com в бутона „Субтитри“ на плейъра.</summary>
+        <summary lang="en_GB">Bulgarian subtitles from subs.sab.bz and subsunacs.net in the player's Subtitles button.</summary>
+        <description lang="bg_BG">Търси български субтитри за пуснатото видео. За видео, пуснато от Streamer, разпознава точния релийз (IMDb, релийз група, източник, кадри в секунда). За друго видео използва заглавието, годината, сезона и епизода, които Kodi знае.</description>
+        <description lang="en_GB">Searches Bulgarian subtitles for the playing video. For videos started from Streamer it recognises the exact release (IMDb, release group, source, frame rate); for other videos it uses what Kodi knows about them.</description>
+        <platform>all</platform>
+        <license>MIT</license>
+        <news>1.0.0 - Първа версия.</news>
         <assets>
             <icon>icon.png</icon>
         </assets>

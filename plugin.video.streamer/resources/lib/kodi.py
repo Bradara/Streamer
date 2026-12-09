@@ -7,7 +7,8 @@ import xbmcaddon
 import xbmcgui
 import xbmcvfs
 
-ADDON = xbmcaddon.Addon()
+# Always Streamer, also when this code runs inside service.subtitles.streamer
+ADDON = xbmcaddon.Addon("plugin.video.streamer")
 ADDON_ID = ADDON.getAddonInfo("id")
 ADDON_NAME = ADDON.getAddonInfo("name")
 ADDON_PATH = xbmcvfs.translatePath(ADDON.getAddonInfo("path"))

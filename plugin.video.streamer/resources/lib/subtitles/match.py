@@ -46,8 +46,12 @@ def score(cand, ctx, video_fps=None, file_names=()):
     text = " ".join([cand.get("info", "")] + list(file_names))
     words = set(tokens(text)) - NOISE
 
-    exact = bool(ctx["group"] and ctx["group"] in words)
-    if exact:
+    if cand.get("hash_match"):
+        # OpenSubtitles knows these were made for this very file
+        points += 100
+        reasons.append("хеш")
+    exact = bool(cand.get("hash_match") or (ctx["group"] and ctx["group"] in words))
+    if ctx["group"] and ctx["group"] in words:
         points += GROUP_POINTS
         reasons.append(ctx["group"].upper())
 
@@ -83,6 +87,9 @@ def score(cand, ctx, video_fps=None, file_names=()):
         if file_names and ctx["episode"] is not None and not pick_file(file_names, ctx):
             return None
 
+    if cand.get("machine"):
+        points -= 30  # machine translations into Bulgarian are poor
+        reasons.append("машинен превод")
     points += min(5.0, math.log10(cand.get("downloads", 0) + 1))
     if cand.get("fmt") == "srt":
         points += 2

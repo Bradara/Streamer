@@ -55,20 +55,32 @@ def take_context(player):
     ctx = last_context()
     if not ctx or ctx.get("used") or time.time() - ctx.get("time", 0) > CONTEXT_MAX_AGE:
         return None
-    try:
-        playing = urllib.parse.unquote(player.getPlayingFile())
-    except RuntimeError:
-        return None
-    port = kodi.setting_int("elementum_port", 65220) or 65220
-    ours = (ctx["file"] and ctx["file"] in playing) or playing.startswith(
-        ("plugin://plugin.video.elementum", "http://127.0.0.1:%d/" % port, "http://localhost:%d/" % port))
-    if not ours:
-        kodi.log("subtitles: playing %s is not %s" % (playing, ctx["file"]))
+    if not _ours(ctx, player):
         return None
     ctx["used"] = True
     with open(_context_file(), "w", encoding="utf-8") as fh:
         json.dump(ctx, fh, ensure_ascii=False)
     return ctx
+
+
+def _playing_file(player):
+    try:
+        return urllib.parse.unquote(player.getPlayingFile())
+    except RuntimeError:
+        return ""
+
+
+def _ours(ctx, player):
+    """Whether the player is playing the video described by ctx (started from Streamer)."""
+    playing = _playing_file(player)
+    if not playing:
+        return False
+    port = kodi.setting_int("elementum_port", 65220) or 65220
+    ours = (ctx["file"] and ctx["file"] in playing) or playing.startswith(
+        ("plugin://plugin.video.elementum", "http://127.0.0.1:%d/" % port, "http://localhost:%d/" % port))
+    if not ours:
+        kodi.log("subtitles: playing %s is not %s" % (playing, ctx["file"]))
+    return bool(ours)
 
 
 def video_fps():
@@ -93,12 +105,50 @@ def has_bulgarian(player):
 
 
 def enabled_sources():
+    _configure()
     out = []
-    if kodi.setting_bool("subs_sab", True):
-        out.append("sab")
-    if kodi.setting_bool("subs_unacs", True):
-        out.append("unacs")
+    for source_id, setting in (("sab", "subs_sab"), ("unacs", "subs_unacs"), ("subsbg", "subs_subsbg")):
+        if kodi.setting_bool(setting, True):
+            out.append(source_id)
+    if kodi.setting("os_apikey").strip():
+        out.append("opensubtitles")
     return tuple(out)
+
+
+def _configure():
+    sources.CONFIG["cache_dir"] = os.path.join(kodi.PROFILE, "cache", "subtitles")
+    sources.CONFIG["opensubtitles"] = {
+        "api_key": kodi.setting("os_apikey").strip(),
+        "username": kodi.setting("os_user").strip(),
+        "password": kodi.setting("os_pass"),
+    }
+
+
+def add_hash(ctx, player, source_ids):
+    """Put the OpenSubtitles hash of the playing file into ctx (exact matches by file content)."""
+    if "opensubtitles" not in source_ids or ctx.get("hash") or not player.isPlayingVideo():
+        return
+    try:
+        path = player.getPlayingFile().split("|")[0]
+    except RuntimeError:
+        return
+    try:
+        if path.startswith(("http://", "https://")):
+            ctx["hash"] = sources.opensubtitles_hash(path, ctx.get("size") or 0)
+        elif not path.startswith("plugin://"):
+            f = xbmcvfs.File(path)
+            try:
+                size = f.size()
+
+                def read(start):
+                    f.seek(start, 0)
+                    return bytes(f.readBytes(65536))
+                ctx["hash"] = sources.hash_from_reader(read, size) if size >= 131072 else None
+            finally:
+                f.close()
+        kodi.log("subtitles: file hash %s" % ctx.get("hash"))
+    except Exception as e:  # Elementum may not have the last piece yet
+        kodi.log("subtitles: no file hash: %r" % e)
 
 
 # ------------------------------------------------------------------ RAR through Kodi's VFS
@@ -172,7 +222,9 @@ def auto_load(player, ctx):
         kodi.log("subtitles: the video already has Bulgarian subtitles")
         return
     fps = video_fps()
-    path, cand = subtitles.best(ctx, fps, _fresh_dir(), enabled_sources())
+    source_ids = enabled_sources()
+    add_hash(ctx, player, source_ids)
+    path, cand = subtitles.best(ctx, fps, _fresh_dir(), source_ids)
     if not player.isPlayingVideo():
         return
     if not path:
@@ -196,7 +248,10 @@ def choose():
     progress = xbmcgui.DialogProgress()
     progress.create(kodi.ADDON_NAME, "Търсене на български субтитри…")
     try:
-        ranked = subtitles.search(ctx, fps, enabled_sources())
+        source_ids = enabled_sources()
+        if player.isPlayingVideo() and _ours(ctx, player):
+            add_hash(ctx, player, source_ids)
+        ranked = subtitles.search(ctx, fps, source_ids)
     finally:
         progress.close()
     if not ranked:
@@ -229,3 +284,97 @@ def choose():
         kodi.notify("Субтитрите са заредени")
     else:
         kodi.notify("Свалени: %s" % path)
+
+
+# ------------------------------------------------------------------ Kodi's subtitle dialog
+# service.subtitles.streamer calls these when the player's "Subtitles -> Download" is used.
+
+def _context_from_player(player, search_string=None):
+    """Context for a video not started from Streamer (or a manual search): Kodi's own info."""
+    info = xbmc.getInfoLabel
+    playing = _playing_file(player)
+    name = playing.split("|")[0].rstrip("/").split("/")[-1].split("?")[0]
+    ctx = build_context("", name, "", info("VideoPlayer.IMDBNumber"), 0)
+    titles = []
+    if search_string:
+        from .subtitles.release import season_episode, title_from_filename
+        title, year = title_from_filename(search_string)
+        titles = [title or search_string]
+        s, e = season_episode(search_string)
+        ctx.update({"imdb": None, "year": year, "season": s, "episode": e})
+    else:
+        for label in ("VideoPlayer.TVShowTitle", "VideoPlayer.OriginalTitle", "VideoPlayer.Title"):
+            value = info(label).strip()
+            if value and value not in titles:
+                titles.append(value)
+        try:
+            ctx["year"] = int(info("VideoPlayer.Year")) or ctx["year"]
+        except ValueError:
+            pass
+        try:
+            if info("VideoPlayer.TVShowTitle"):
+                ctx["season"] = int(info("VideoPlayer.Season"))
+                ctx["episode"] = int(info("VideoPlayer.Episode"))
+        except ValueError:
+            pass
+    ctx["titles"] = titles + [t for t in ctx["titles"] if t not in titles]
+    if not str(ctx.get("imdb") or "").startswith("tt"):
+        ctx["imdb"] = None
+    return ctx
+
+
+def dialog_search(handle, params):
+    """List candidates in Kodi's subtitle dialog (action=search / manualsearch)."""
+    import json
+    import xbmcplugin
+    player = xbmc.Player()
+    search_string = params.get("searchstring") if params.get("action") == "manualsearch" else None
+    ctx = last_context()
+    if search_string or not ctx or not player.isPlayingVideo() or not _ours(ctx, player):
+        ctx = _context_from_player(player, search_string)
+    kodi.log("subtitle dialog context: %s" % json.dumps(ctx, ensure_ascii=False))
+    if ctx["titles"] or ctx["imdb"]:
+        fps = video_fps() if player.isPlayingVideo() else None
+        keep = ("titles", "year", "season", "episode", "imdb", "file", "stem", "group")
+        small_ctx = {k: ctx.get(k) for k in keep}
+        source_ids = enabled_sources()
+        if player.isPlayingVideo() and not search_string:
+            add_hash(ctx, player, source_ids)
+        for c in subtitles.search(ctx, fps, source_ids):
+            label2 = "%s%s (%s) · %s · %s fps · %s" % (
+                "✓ " if c["exact"] else "", c["title"], c["year"], sources.SOURCES[c["source"]].name,
+                c.get("fps") or "?", " ".join(c.get("info", "").replace("Доп. инфо :", "").split())[:120])
+            li = xbmcgui.ListItem(label="Bulgarian", label2=label2)
+            rating = 5 if c["exact"] else max(0, min(4, int(c["score"] // 15)))
+            li.setArt({"icon": str(rating), "thumb": "bg"})
+            li.setProperty("sync", "true" if c["exact"] else "false")
+            li.setProperty("hearing_imp", "false")
+            cand = {k: c.get(k) for k in ("source", "id", "url", "fps", "title", "file_id", "file_name")}
+            url = "plugin://%s/?%s" % (params["_addon"], urllib.parse.urlencode({
+                "action": "download", "cand": json.dumps(cand), "ctx": json.dumps(small_ctx),
+                "fps": fps or ""}))
+            xbmcplugin.addDirectoryItem(handle, url, li, isFolder=False)
+    xbmcplugin.endOfDirectory(handle)
+
+
+def dialog_download(handle, params):
+    """Kodi asks for the chosen candidate: answer with the path of the ready file."""
+    import json
+    import xbmcplugin
+    cand = json.loads(params["cand"])
+    ctx = json.loads(params["ctx"])
+    _configure()
+    try:
+        fps = float(params.get("fps") or 0) or None
+    except ValueError:
+        fps = None
+    try:
+        path = subtitles.download(cand, ctx, fps, _fresh_dir())
+    except Exception as e:
+        kodi.log("subtitles: download failed: %r" % e, error=True)
+        path = None
+    if path:
+        xbmcplugin.addDirectoryItem(handle, path, xbmcgui.ListItem(label=path), isFolder=False)
+    elif not any(kodi.has_addon(a) for a in RAR_ADDONS):
+        kodi.notify("Не стана. Ако е RAR архив: инсталирайте vfs.libarchive от настройките на Streamer")
+    xbmcplugin.endOfDirectory(handle)

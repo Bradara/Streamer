@@ -22,17 +22,20 @@ def _log(msg):
         LOG(msg)
 
 
-def search(ctx, fps=None, sources=("sab", "unacs")):
+DEFAULT_SOURCES = ("sab", "unacs", "subsbg")
+
+
+def search(ctx, fps=None, sources=DEFAULT_SOURCES):
     results = []
     errors = []
 
-    def run(src):
+    def run(cls):
         try:
-            results.extend(src.search(ctx))
-        except Exception as e:  # one broken site must not hide the other
-            errors.append("%s: %r" % (src.name, e))
+            results.extend(cls().search(ctx))
+        except Exception as e:  # one broken site must not hide the others
+            errors.append("%s: %r" % (cls.name, e))
 
-    threads = [threading.Thread(target=run, args=(SOURCES[s](),)) for s in sources if s in SOURCES]
+    threads = [threading.Thread(target=run, args=(SOURCES[s],)) for s in sources if s in SOURCES]
     for t in threads:
         t.start()
     for t in threads:
@@ -79,7 +82,7 @@ def download(cand, ctx, fps, dest_dir):
     return path
 
 
-def best(ctx, fps, dest_dir, sources=("sab", "unacs"), tries=4):
+def best(ctx, fps, dest_dir, sources=DEFAULT_SOURCES, tries=4):
     """Search and download the best candidate that works. (path, candidate) or (None, None)."""
     for cand in search(ctx, fps, sources)[:tries]:
         try:
