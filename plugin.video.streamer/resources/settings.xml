@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+    <category label="Общи">
+        <setting id="provider" type="enum" label="Торент провайдър" values="Internet Archive|rutor.info" default="0"/>
+        <setting id="books_folder" type="folder" label="Папка за книгите (празно = в профила на Kodi)" default="" option="writeable"/>
+        <setting id="elementum_port" type="number" label="Порт на Elementum" default="65220"/>
+    </category>
+    <category label="Провайдъри">
+        <setting label="Internet Archive" type="lsep"/>
+        <setting id="ia_playback" type="enum" label="Начин на пускане" values="Торент през Elementum|Директно (HTTP)" default="0"/>
+        <setting label="rutor.info" type="lsep"/>
+        <setting id="rutor_url" type="text" label="Адрес (огледало)" default="http://rutor.info"/>
+    </category>
+    <category label="Четец">
+        <setting id="reader_font" type="enum" label="Размер на шрифта" values="Малък|Среден|Голям" default="1"/>
+        <setting id="reader_theme" type="enum" label="Тема" values="Тъмна|Сепия|Светла" default="0"/>
+        <setting id="reader_cpl" type="number" label="Символи на ред" default="95"/>
+        <setting id="reader_lpp" type="number" label="Редове на страница" default="19"/>
+    </category>
+</settings>

@@ -1,0 +1,320 @@
+# -*- coding: utf-8 -*-
+"""Plugin entry point and router."""
+import os
+import re
+import sys
+import urllib.parse
+
+import xbmc
+import xbmcgui
+import xbmcplugin
+
+from . import elementum, kodi, net
+from .books import formats
+from .books.progress import Progress
+from .providers import get_provider
+from .providers.base import AUDIO, BOOK, VIDEO, human_size
+
+BASE_URL = sys.argv[0]
+HANDLE = int(sys.argv[1]) if len(sys.argv) > 1 else -1
+
+KIND_LABEL = {VIDEO: "Видео", AUDIO: "Музика", BOOK: "Книги"}
+KIND_CONTENT = {VIDEO: "movies", AUDIO: "songs", BOOK: "files"}
+PLAY_ELEMENTUM, PLAY_DIRECT = 0, 1
+
+
+def url_for(**params):
+    return BASE_URL + "?" + urllib.parse.urlencode(params)
+
+
+def add_dir(label, url, thumb=None, plot="", folder=True, playable=False, context=None, info_type="video"):
+    li = xbmcgui.ListItem(label)
+    if thumb:
+        li.setArt({"thumb": thumb, "icon": thumb, "poster": thumb})
+    if plot:
+        if info_type == "music":
+            li.getMusicInfoTag().setComment(plot)
+        else:
+            li.getVideoInfoTag().setPlot(plot)
+    if playable:
+        li.setProperty("IsPlayable", "true")
+    if context:
+        li.addContextMenuItems(context)
+    xbmcplugin.addDirectoryItem(HANDLE, url, li, isFolder=folder)
+
+
+def end(content="files", cache=True):
+    xbmcplugin.setContent(HANDLE, content)
+    xbmcplugin.endOfDirectory(HANDLE, cacheToDisc=cache)
+
+
+def provider():
+    return get_provider(kodi.setting_int("provider", 0), base_url=kodi.setting("rutor_url"))
+
+
+def elementum_port():
+    return kodi.setting_int("elementum_port", elementum.DEFAULT_PORT) or elementum.DEFAULT_PORT
+
+
+# ------------------------------------------------------------------ views
+
+def root():
+    prov = provider()
+    progress = Progress(kodi.db_path())
+    last = progress.last()
+    progress.close()
+    if last and os.path.exists(last[0]):
+        add_dir("[B]Продължи четенето:[/B] %s (%d%%)" % (last[1], last[2]),
+                url_for(action="open", path=last[0]), folder=False)
+    for cat in prov.categories():
+        add_dir("[%s] %s" % (KIND_LABEL[cat["kind"]], cat["title"]),
+                url_for(action="browse", cat=cat["id"], kind=cat["kind"], page=1))
+    for kind in (VIDEO, AUDIO, BOOK):
+        add_dir("[B]Търсене: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind))
+    add_dir("[B]Моите книги[/B]", url_for(action="library"))
+    add_dir("Настройки", url_for(action="settings"), folder=False)
+    xbmcplugin.setPluginCategory(HANDLE, prov.name)
+    end()
+
+
+def list_items(items, has_more, next_url, kind):
+    for it in items:
+        label = it["title"] + (" (%s)" % it["year"] if it.get("year") else "")
+        if it.get("info"):
+            label += "  [COLOR grey]%s[/COLOR]" % it["info"]
+        add_dir(label,
+                url_for(action="item", id=it["id"], kind=kind, title=it["title"], thumb=it.get("thumb", "")),
+                thumb=it.get("thumb"), plot=it.get("plot", ""))
+    if has_more:
+        add_dir("[B]Следваща страница >>[/B]", next_url)
+    end(KIND_CONTENT.get(kind, "files"))
+
+
+def browse(cat, kind, page):
+    items, more = provider().browse(cat, page)
+    list_items(items, more, url_for(action="browse", cat=cat, kind=kind, page=page + 1), kind)
+
+
+def search(kind):
+    query = xbmcgui.Dialog().input("Търсене: %s" % KIND_LABEL[kind])
+    xbmcplugin.endOfDirectory(HANDLE, succeeded=False)
+    if query:
+        # Redirect so "back" from results does not open the keyboard again
+        xbmc.executebuiltin("Container.Update(%s)" % url_for(action="results", kind=kind, q=query, page=1))
+
+
+def results(kind, query, page):
+    items, more = provider().search(query, kind, page)
+    if not items and page == 1:
+        kodi.notify("Няма резултати за „%s“" % query)
+    list_items(items, more, url_for(action="results", kind=kind, q=query, page=page + 1), kind)
+
+
+def item(item_id, kind, title, thumb):
+    data = provider().files(item_id)
+    thumb = data.get("thumb") or thumb
+    plot = data.get("plot", "")
+    # book categories often hold audiobooks too, so show both there
+    wanted = (BOOK, AUDIO) if kind == BOOK else (kind,)
+    files = [f for f in data["files"] if f["kind"] in wanted] or data["files"]
+    torrent = data["torrent"] or ""
+    if not files:
+        kodi.notify("Няма поддържани файлове в този запис")
+    for f in files:
+        oindex = "" if f["oindex"] is None else f["oindex"]
+        label = "%s  [COLOR grey]%s %s[/COLOR]" % (
+            os.path.basename(f["name"]), f.get("format", ""), human_size(f["size"]))
+        if f["kind"] in (VIDEO, AUDIO):
+            url = url_for(action="play", url=f["url"] or "", torrent=torrent, oindex=oindex)
+            add_dir(label, url, thumb=thumb or None, plot=plot, folder=False, playable=True,
+                    info_type="music" if f["kind"] == AUDIO else "video")
+        else:
+            add_dir(label, url_for(action="getbook", id=item_id, name=f["name"], url=f["url"] or "",
+                                   torrent=torrent, oindex=oindex, path=f.get("path", "")),
+                    thumb=thumb or None, plot=plot, folder=False)
+    xbmcplugin.setPluginCategory(HANDLE, title)
+    end(KIND_CONTENT.get(kind, "files"))
+
+
+def play(url, torrent, oindex):
+    mode = kodi.setting_int("ia_playback", PLAY_ELEMENTUM)
+    path = None
+    # Elementum is used when chosen, or when there is no direct link at all (torrent-only providers)
+    if torrent and oindex != "" and (mode == PLAY_ELEMENTUM or not url):
+        if kodi.has_addon(elementum.ADDON_ID):
+            path = elementum.play_path(torrent, oindex)
+        elif url:
+            kodi.notify("Elementum не е инсталиран, пускам директно")
+        else:
+            kodi.notify("Нужен е Elementum")
+    if not path and url:
+        path = url + "|User-Agent=" + urllib.parse.quote(net.USER_AGENT)
+    if not path:
+        kodi.notify("Няма как да се пусне този файл")
+        xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
+        return
+    kodi.log("play: %s" % path)
+    xbmcplugin.setResolvedUrl(HANDLE, True, xbmcgui.ListItem(path=path))
+
+
+def _safe(name):
+    return re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "book"
+
+
+def getbook(item_id, name, url, torrent="", oindex="", path=""):
+    from .books import reader
+    folder = kodi.ensure_dir(os.path.join(kodi.books_dir(), _safe(item_id)))
+    dest = os.path.join(folder, _safe(os.path.basename(name)))
+    if not os.path.exists(dest):
+        if url:
+            ok = _download_http(url, name, dest)
+        elif torrent and oindex != "" and path:
+            ok = _download_elementum(torrent, int(oindex), path, name, dest)
+        else:
+            kodi.notify("Тази книга не може да бъде свалена")
+            return
+        if not ok:
+            return
+    if formats.book_type(dest):
+        reader.open_book(dest)
+
+
+def _progress_cb(dialog, name):
+    def progress(done, total):
+        pct = int(done * 100 / total) if total else 0
+        dialog.update(pct, "%s\n%s / %s" % (os.path.basename(name), human_size(done), human_size(total)))
+        return not dialog.iscanceled()
+    return progress
+
+
+def _download_http(url, name, dest):
+    dialog = xbmcgui.DialogProgress()
+    dialog.create("Сваляне", os.path.basename(name))
+    try:
+        return net.download(url, dest, _progress_cb(dialog, name))
+    except Exception as e:
+        kodi.log("download failed: %r" % e, error=True)
+        kodi.notify("Грешка при свалянето: %s" % e)
+        return False
+    finally:
+        dialog.close()
+
+
+def _download_elementum(torrent, oindex, path, name, dest):
+    import threading
+    port = elementum_port()
+    if not kodi.has_addon(elementum.ADDON_ID) or not elementum.is_running(port):
+        kodi.notify("Elementum не работи (порт %d)" % port)
+        return False
+    dialog = xbmcgui.DialogProgress()
+    dialog.create("Сваляне през Elementum", "Свързване с пиърите…\n%s" % os.path.basename(name))
+    try:
+        # Adding the torrent blocks until metadata arrives; do it in a thread so Cancel stays responsive
+        result = {}
+
+        def start():
+            try:
+                elementum.start_background(torrent, oindex, port)
+            except Exception as e:
+                result["error"] = e
+
+        worker = threading.Thread(target=start)
+        worker.daemon = True
+        worker.start()
+        monitor = xbmc.Monitor()
+        while worker.is_alive():
+            if dialog.iscanceled() or monitor.waitForAbort(0.5):
+                return False
+        if "error" in result:
+            raise result["error"]
+        dialog.update(0, "Сваляне…\n%s" % os.path.basename(name))
+        return elementum.download_file(path, dest, _progress_cb(dialog, name), port)
+    except elementum.StallError:
+        kodi.notify("Няма данни от торента (няма сийдъри?)")
+        return False
+    except Exception as e:
+        kodi.log("elementum download failed: %r" % e, error=True)
+        kodi.notify("Грешка при свалянето: %s" % e)
+        return False
+    finally:
+        dialog.close()
+
+
+def library():
+    progress = Progress(kodi.db_path())
+    known = progress.all()
+    progress.close()
+    books = []
+    for dirpath, _, files in os.walk(kodi.books_dir()):
+        for f in files:
+            path = os.path.join(dirpath, f)
+            if formats.book_type(path):
+                title, percent, updated = known.get(path, (f, 0.0, 0))
+                books.append((updated, path, title or f, percent))
+    books.sort(key=lambda b: (-b[0], b[2].lower()))
+    if not books:
+        kodi.notify("Още няма свалени книги")
+    for updated, path, title, percent in books:
+        label = "%s  [COLOR grey]%d%%[/COLOR]" % (title, percent) if updated else title
+        ctx = [("Изтрий книгата", "RunPlugin(%s)" % url_for(action="delete", path=path))]
+        add_dir(label, url_for(action="open", path=path), folder=False, context=ctx)
+    end("files", cache=False)
+
+
+def delete(path):
+    if not xbmcgui.Dialog().yesno("Изтриване", "Да изтрия ли\n%s?" % os.path.basename(path)):
+        return
+    root_dir = os.path.realpath(kodi.books_dir())
+    real = os.path.realpath(path)
+    if not real.startswith(root_dir + os.sep):
+        return
+    try:
+        os.remove(real)
+        parent = os.path.dirname(real)
+        if parent != root_dir and not os.listdir(parent):
+            os.rmdir(parent)
+    except OSError as e:
+        kodi.notify("Не успях да изтрия: %s" % e)
+    progress = Progress(kodi.db_path())
+    progress.delete(path)
+    progress.close()
+    xbmc.executebuiltin("Container.Refresh")
+
+
+# ------------------------------------------------------------------ router
+
+def run():
+    params = dict(urllib.parse.parse_qsl(sys.argv[2][1:] if len(sys.argv) > 2 else ""))
+    action = params.get("action", "root")
+    try:
+        if action == "root":
+            root()
+        elif action == "browse":
+            browse(params["cat"], params["kind"], int(params.get("page", 1)))
+        elif action == "search":
+            search(params["kind"])
+        elif action == "results":
+            results(params["kind"], params["q"], int(params.get("page", 1)))
+        elif action == "item":
+            item(params["id"], params["kind"], params.get("title", ""), params.get("thumb", ""))
+        elif action == "play":
+            play(params.get("url", ""), params.get("torrent", ""), params.get("oindex", ""))
+        elif action == "getbook":
+            getbook(params["id"], params["name"], params.get("url", ""),
+                    params.get("torrent", ""), params.get("oindex", ""), params.get("path", ""))
+        elif action == "open":
+            from .books import reader
+            reader.open_book(params["path"])
+        elif action == "library":
+            library()
+        elif action == "delete":
+            delete(params["path"])
+        elif action == "settings":
+            kodi.ADDON.openSettings()
+    except Exception as e:
+        kodi.log("action %s failed: %r" % (action, e), error=True)
+        import traceback
+        kodi.log(traceback.format_exc(), error=True)
+        kodi.notify("Грешка: %s" % e)
+        if action in ("root", "browse", "results", "item", "library"):
+            xbmcplugin.endOfDirectory(HANDLE, succeeded=False)
