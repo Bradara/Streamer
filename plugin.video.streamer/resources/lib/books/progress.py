@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Reading progress stored in SQLite. Pure Python (db path passed in)."""
 import sqlite3
+import threading
 import time
 
 SCHEMA = """
@@ -16,7 +17,9 @@ CREATE TABLE IF NOT EXISTS books (
 
 class Progress(object):
     def __init__(self, db_path):
-        self.conn = sqlite3.connect(db_path)
+        # the reader saves progress from the UI thread and from the read-aloud thread
+        self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        self.lock = threading.Lock()
         self.conn.execute(SCHEMA)
         self.conn.commit()
 
@@ -26,6 +29,10 @@ class Progress(object):
         return (row[0], row[1]) if row else (0, 0.0)
 
     def save(self, path, title, position, percent):
+        with self.lock:
+            self._save(path, title, position, percent)
+
+    def _save(self, path, title, position, percent):
         self.conn.execute(
             "INSERT INTO books(path, title, position, percent, updated) VALUES(?,?,?,?,?) "
             "ON CONFLICT(path) DO UPDATE SET title=excluded.title, position=excluded.position, "

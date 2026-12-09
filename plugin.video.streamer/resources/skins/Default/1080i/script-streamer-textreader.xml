@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Text reader. Page areas (position/width) are set from Python for one- or two-page layout. -->
 <window>
     <coordinates>
         <left>0</left>
@@ -21,31 +22,80 @@
             <align>center</align>
             <textcolor>FF888888</textcolor>
         </control>
-        <!-- One textbox per font size; the reader shows only the chosen one -->
+        <control type="image" id="120">
+            <left>959</left>
+            <top>90</top>
+            <width>2</width>
+            <height>900</height>
+            <texture colordiffuse="40888888">white.png</texture>
+        </control>
+
+        <!-- Left (or single) page: one textbox per font size, plus an image for illustration pages -->
         <control type="textbox" id="101">
-            <left>110</left>
+            <left>70</left>
             <top>80</top>
-            <width>1700</width>
+            <width>860</width>
             <height>920</height>
             <font>font12</font>
             <textcolor>FFDCDCDC</textcolor>
         </control>
         <control type="textbox" id="102">
-            <left>110</left>
+            <left>70</left>
             <top>80</top>
-            <width>1700</width>
+            <width>860</width>
             <height>920</height>
             <font>font13</font>
             <textcolor>FFDCDCDC</textcolor>
         </control>
         <control type="textbox" id="103">
-            <left>110</left>
+            <left>70</left>
             <top>80</top>
-            <width>1700</width>
+            <width>860</width>
             <height>920</height>
             <font>font14</font>
             <textcolor>FFDCDCDC</textcolor>
         </control>
+        <control type="image" id="201">
+            <left>70</left>
+            <top>80</top>
+            <width>860</width>
+            <height>920</height>
+            <aspectratio>keep</aspectratio>
+        </control>
+
+        <!-- Right page (two-page layout only) -->
+        <control type="textbox" id="111">
+            <left>990</left>
+            <top>80</top>
+            <width>860</width>
+            <height>920</height>
+            <font>font12</font>
+            <textcolor>FFDCDCDC</textcolor>
+        </control>
+        <control type="textbox" id="112">
+            <left>990</left>
+            <top>80</top>
+            <width>860</width>
+            <height>920</height>
+            <font>font13</font>
+            <textcolor>FFDCDCDC</textcolor>
+        </control>
+        <control type="textbox" id="113">
+            <left>990</left>
+            <top>80</top>
+            <width>860</width>
+            <height>920</height>
+            <font>font14</font>
+            <textcolor>FFDCDCDC</textcolor>
+        </control>
+        <control type="image" id="211">
+            <left>990</left>
+            <top>80</top>
+            <width>860</width>
+            <height>920</height>
+            <aspectratio>keep</aspectratio>
+        </control>
+
         <control type="label" id="110">
             <left>110</left>
             <top>1020</top>

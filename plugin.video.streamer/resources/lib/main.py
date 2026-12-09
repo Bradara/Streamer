@@ -348,6 +348,12 @@ def delete(path):
     progress = Progress(kodi.db_path())
     progress.delete(path)
     progress.close()
+    # extracted illustrations / comic pages of this book
+    import hashlib
+    import shutil
+    digest = hashlib.md5(path.encode("utf-8")).hexdigest()
+    for cache in (os.path.join(kodi.PROFILE, "cache", "img_" + digest), os.path.join(kodi.PROFILE, "cache", digest)):
+        shutil.rmtree(cache, ignore_errors=True)
     xbmc.executebuiltin("Container.Refresh")
 
 

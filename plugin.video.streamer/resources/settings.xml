@@ -13,9 +13,15 @@
         <setting id="rutor_url" type="text" label="Адрес (огледало)" default="http://rutor.info"/>
     </category>
     <category label="Четец">
+        <setting id="reader_layout" type="enum" label="Изглед" values="Една страница|Две страници" default="1"/>
         <setting id="reader_font" type="enum" label="Размер на шрифта" values="Малък|Среден|Голям" default="1"/>
         <setting id="reader_theme" type="enum" label="Тема" values="Тъмна|Сепия|Светла" default="0"/>
-        <setting id="reader_cpl" type="number" label="Символи на ред" default="95"/>
+        <setting id="reader_cpl" type="number" label="Символи на ред (една страница)" default="95"/>
+        <setting id="reader_cpl2" type="number" label="Символи на ред (две страници)" default="45"/>
         <setting id="reader_lpp" type="number" label="Редове на страница" default="19"/>
+        <setting label="Четене на глас (Microsoft Edge)" type="lsep"/>
+        <setting id="tts_lang" type="enum" label="Език" values="Автоматично|Български|Руски|Английски" default="0"/>
+        <setting id="tts_gender" type="enum" label="Глас" values="Женски|Мъжки" default="0"/>
+        <setting id="tts_rate" type="slider" label="Скорост (%)" range="-50,5,50" option="int" default="0"/>
     </category>
 </settings>
