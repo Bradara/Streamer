@@ -23,12 +23,6 @@
 
 След това Kodi сам обновява Streamer при всяка нова версия.
 
-## Публикуване на нова версия
-
-1. Вдигнете `version` в `plugin.video.streamer/addon.xml` и добавете ред в `<news>`.
-2. `python tools/build.py`: обновява папката `docs/`, т.е. хранилището.
-3. Commit и push. GitHub Pages публикува `docs/` от клона `main`.
-
 За тестове без хранилище: `dist/plugin.video.streamer-<версия>.zip` се инсталира ръчно през „Инсталиране от zip файл“.
 
 ## Как се свалят книгите
