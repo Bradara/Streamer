@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addons>
+<addon id="plugin.video.streamer" name="Streamer" version="0.2.0" provider-name="Atanas Nikolov">
+    <requires>
+        <import addon="xbmc.python" version="3.0.1"/>
+        <import addon="plugin.video.elementum" optional="true"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>video audio</provides>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="bg_BG">Каталози на торент провайдъри: видео и музика поточно през Elementum, книги с четец.</summary>
+        <summary lang="en_GB">Torrent provider catalogs: stream video/music via Elementum, read books with progress.</summary>
+        <description lang="bg_BG">Разглеждане на каталози на торент провайдъри по категории. Видеото и музиката се пускат поточно през Elementum, а книгите (EPUB, FB2, TXT, CBZ) се свалят и четат с вграден четец, който запомня докъде сте стигнали.</description>
+        <description lang="en_GB">Browse torrent provider catalogs by category. Video and music stream via Elementum; books (EPUB, FB2, TXT, CBZ) are downloaded and read in a built-in reader that remembers your position.</description>
+        <platform>all</platform>
+        <license>MIT</license>
+        <news>0.2.0 - Провайдър rutor.info; книги от торенти се свалят през Elementum.
+0.1.0 - Първа версия: Internet Archive, Elementum, четец за EPUB/FB2/TXT/CBZ.</news>
+        <assets>
+            <icon>resources/icon.png</icon>
+        </assets>
+    </extension>
+</addon>
+
+<addon id="repository.bradara" name="Bradara Repository" version="1.0.0" provider-name="Bradara">
+    <extension point="xbmc.addon.repository" name="Bradara Repository">
+        <dir>
+            <info compressed="false">https://bradara.github.io/Streamer/addons.xml</info>
+            <checksum>https://bradara.github.io/Streamer/addons.xml.md5</checksum>
+            <datadir zip="true">https://bradara.github.io/Streamer/</datadir>
+        </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="bg_BG">Хранилище с разширението Streamer и неговите обновления.</summary>
+        <summary lang="en_GB">Repository for the Streamer add-on and its updates.</summary>
+        <description lang="bg_BG">Инсталирайте това хранилище, за да получавате автоматично новите версии на Streamer.</description>
+        <description lang="en_GB">Install this repository to receive Streamer updates automatically.</description>
+        <platform>all</platform>
+        <license>MIT</license>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
+    </extension>
+</addon>
+</addons>

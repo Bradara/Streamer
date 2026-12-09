@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="repository.bradara" name="Bradara Repository" version="1.0.0" provider-name="Bradara">
+    <extension point="xbmc.addon.repository" name="Bradara Repository">
+        <dir>
+            <info compressed="false">https://bradara.github.io/Streamer/addons.xml</info>
+            <checksum>https://bradara.github.io/Streamer/addons.xml.md5</checksum>
+            <datadir zip="true">https://bradara.github.io/Streamer/</datadir>
+        </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="bg_BG">Хранилище с разширението Streamer и неговите обновления.</summary>
+        <summary lang="en_GB">Repository for the Streamer add-on and its updates.</summary>
+        <description lang="bg_BG">Инсталирайте това хранилище, за да получавате автоматично новите версии на Streamer.</description>
+        <description lang="en_GB">Install this repository to receive Streamer updates automatically.</description>
+        <platform>all</platform>
+        <license>MIT</license>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
+    </extension>
+</addon>
