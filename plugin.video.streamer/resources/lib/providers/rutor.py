@@ -101,6 +101,7 @@ class Rutor(Provider):
         """Poster, description and magnet from the torrent page."""
         page = self._get("/torrent/%s" % item_id)
         magnet = re.search(r'href="(magnet:\?[^"]+)"', page)
+        imdb = re.search(r"imdb\.com/title/(tt\d+)", page)
         start = page.find('id="details"')
         block = page[page.index(">", start) + 1:start + 20000] if start >= 0 else ""
         poster = re.search(r'<img src="(https?://[^"]+\.(?:jpe?g|png|webp))"', block, re.I)
@@ -112,6 +113,7 @@ class Rutor(Provider):
             "magnet": html.unescape(magnet.group(1)) if magnet else None,
             "thumb": poster.group(1) if poster else "",
             "plot": text[:3000],
+            "imdb": imdb.group(1) if imdb else "",
         }
 
     def files(self, item_id):
@@ -139,6 +141,8 @@ class Rutor(Provider):
             "files": files,
             "thumb": det["thumb"],
             "plot": det["plot"],
+            "imdb": det["imdb"],
+            "name": name,
         }
 
 

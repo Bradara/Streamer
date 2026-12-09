@@ -74,9 +74,11 @@ def root():
     for kind in (VIDEO, AUDIO, BOOK):
         add_dir("[B]Търсене: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind))
     add_dir("[B]Моите книги[/B]", url_for(action="library"))
+    if xbmc.Player().isPlayingVideo():
+        add_dir("[B]Български субтитри за текущото видео[/B]", url_for(action="subs"), folder=False)
     add_dir("Настройки", url_for(action="settings"), folder=False)
     xbmcplugin.setPluginCategory(HANDLE, prov.name)
-    end()
+    end(cache=False)
 
 
 def list_items(items, has_more, next_url, kind):
@@ -139,7 +141,12 @@ def item(item_id, kind, title, thumb):
                     thumb=thumb or None, plot=plot, folder=False, info_type="music")
             track_no += 1
         elif f["kind"] in (VIDEO, AUDIO):
-            url = url_for(action="play", url=f["url"] or "", torrent=torrent, oindex=oindex)
+            params = {}
+            if f["kind"] == VIDEO:
+                # what the subtitle search needs to recognise this exact release
+                params = {"title": title, "name": f["name"], "tname": data.get("name") or "",
+                          "imdb": data.get("imdb") or "", "size": f.get("size") or 0}
+            url = url_for(action="play", url=f["url"] or "", torrent=torrent, oindex=oindex, **params)
             add_dir(label, url, thumb=thumb or None, plot=plot, folder=False, playable=True,
                     info_type="music" if f["kind"] == AUDIO else "video")
         else:
@@ -189,7 +196,7 @@ def playlist(key, start):
     xbmc.Player().play(pl, startpos=min(max(start, 0), len(data["tracks"]) - 1))
 
 
-def play(url, torrent, oindex):
+def play(url, torrent, oindex, sub_info=None):
     mode = kodi.setting_int("ia_playback", PLAY_ELEMENTUM)
     path = None
     # Elementum is used when chosen, or when there is no direct link at all (torrent-only providers)
@@ -207,6 +214,14 @@ def play(url, torrent, oindex):
         xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
         return
     kodi.log("play: %s" % path)
+    try:
+        from . import subs_kodi
+        if sub_info:
+            subs_kodi.remember(**sub_info)
+        else:
+            subs_kodi.forget()
+    except Exception as e:  # subtitles must never stop playback
+        kodi.log("subtitles context failed: %r" % e, error=True)
     xbmcplugin.setResolvedUrl(HANDLE, True, xbmcgui.ListItem(path=path))
 
 
@@ -441,7 +456,15 @@ def run():
         elif action == "playlist":
             playlist(params["key"], int(params.get("start", 0)))
         elif action == "play":
-            play(params.get("url", ""), params.get("torrent", ""), params.get("oindex", ""))
+            sub_info = None
+            if "name" in params:
+                sub_info = {"title": params.get("title", ""), "file_name": params["name"],
+                            "torrent_name": params.get("tname", ""), "imdb": params.get("imdb", ""),
+                            "size": int(params.get("size") or 0)}
+            play(params.get("url", ""), params.get("torrent", ""), params.get("oindex", ""), sub_info)
+        elif action == "subs":
+            from . import subs_kodi
+            subs_kodi.choose()
         elif action == "getbook":
             getbook(params["id"], params["name"], params.get("url", ""),
                     params.get("torrent", ""), params.get("oindex", ""), params.get("path", ""),

@@ -12,6 +12,15 @@
         <setting label="rutor.info" type="lsep"/>
         <setting id="rutor_url" type="text" label="Адрес (огледало)" default="http://rutor.info"/>
     </category>
+    <category label="Субтитри">
+        <setting id="subs_auto" type="bool" label="Автоматично зареждане на български субтитри" default="true"/>
+        <setting id="subs_notify" type="bool" label="Известие кои субтитри са заредени" default="true"/>
+        <setting id="subs_skip_embedded" type="bool" label="Без търсене, ако видеото вече има български субтитри" default="true"/>
+        <setting label="Източници" type="lsep"/>
+        <setting id="subs_sab" type="bool" label="subs.sab.bz" default="true"/>
+        <setting id="subs_unacs" type="bool" label="subsunacs.net" default="true"/>
+        <setting label="Поддръжка на RAR архиви (инсталира vfs.libarchive)" type="action" action="InstallAddon(vfs.libarchive)"/>
+    </category>
     <category label="Четец">
         <setting id="reader_layout" type="enum" label="Изглед" values="Една страница|Две страници" default="1"/>
         <setting id="reader_font" type="enum" label="Размер на шрифта" values="Малък|Среден|Голям" default="1"/>

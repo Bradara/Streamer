@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-<addon id="plugin.video.streamer" name="Streamer" version="0.4.1" provider-name="Atanas Nikolov">
+<addon id="plugin.video.streamer" name="Streamer" version="0.5.0" provider-name="Atanas Nikolov">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="plugin.video.elementum" optional="true"/>
@@ -8,6 +8,7 @@
     <extension point="xbmc.python.pluginsource" library="default.py">
         <provides>video audio</provides>
     </extension>
+    <extension point="xbmc.service" library="service.py"/>
     <extension point="xbmc.addon.metadata">
         <summary lang="bg_BG">Каталози на торент провайдъри: видео и музика поточно през Elementum, книги с четец.</summary>
         <summary lang="en_GB">Torrent provider catalogs: stream video/music via Elementum, read books with progress.</summary>
@@ -15,7 +16,8 @@
         <description lang="en_GB">Browse torrent provider catalogs by category. Video and music stream via Elementum; books (EPUB, FB2, TXT, CBZ) are downloaded and read in a built-in reader that remembers your position.</description>
         <platform>all</platform>
         <license>MIT; resources/lib/tts/edge_drm.py: LGPL-3.0</license>
-        <news>0.4.1 - Поправка: книгите от торенти се изчакват да се свалят изцяло и се проверява размерът им.
+        <news>0.5.0 - Български субтитри: автоматично търсене в subs.sab.bz и subsunacs.net по IMDb и релийза на пуснатия файл.
+0.4.1 - Поправка: книгите от торенти се изчакват да се свалят изцяло и се проверява размерът им.
 0.4.0 - Четец: изглед на две страници, илюстрации и корица от EPUB/FB2, четене на глас (Microsoft Edge).
 0.3.0 - Музика: автоматично пускане на следващата песен; книги от торенти: автоматично задаване на папка за сваляне в Elementum.
 0.2.0 - Провайдър rutor.info; книги от торенти се свалят през Elementum.
