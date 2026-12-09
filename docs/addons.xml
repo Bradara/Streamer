@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-<addon id="plugin.video.streamer" name="Streamer" version="0.2.0" provider-name="Atanas Nikolov">
+<addon id="plugin.video.streamer" name="Streamer" version="0.3.0" provider-name="Atanas Nikolov">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="plugin.video.elementum" optional="true"/>
@@ -15,7 +15,8 @@
         <description lang="en_GB">Browse torrent provider catalogs by category. Video and music stream via Elementum; books (EPUB, FB2, TXT, CBZ) are downloaded and read in a built-in reader that remembers your position.</description>
         <platform>all</platform>
         <license>MIT</license>
-        <news>0.2.0 - Провайдър rutor.info; книги от торенти се свалят през Elementum.
+        <news>0.3.0 - Музика: автоматично пускане на следващата песен; книги от торенти: автоматично задаване на папка за сваляне в Elementum.
+0.2.0 - Провайдър rutor.info; книги от торенти се свалят през Elementum.
 0.1.0 - Първа версия: Internet Archive, Elementum, четец за EPUB/FB2/TXT/CBZ.</news>
         <assets>
             <icon>resources/icon.png</icon>

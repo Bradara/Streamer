@@ -33,6 +33,16 @@ def is_running(port=None):
         return False
 
 
+def reload(port=None):
+    """Make the daemon re-read its Kodi settings (e.g. after changing download_path)."""
+    import time
+    try:
+        net.get(_base(port) + "/reload", timeout=30)
+    except Exception:
+        pass  # Elementum's own settings monitor also triggers a reload
+    time.sleep(2)
+
+
 def start_background(uri, oindex, port=None):
     """Ask Elementum to fetch file `oindex` of the torrent in the background."""
     params = {"uri": uri, "oindex": oindex, "background": "true", "skip_file_dialog": "true"}

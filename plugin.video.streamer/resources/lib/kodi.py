@@ -33,6 +33,11 @@ def setting_int(key, default=0):
         return default
 
 
+def setting_bool(key, default=False):
+    value = ADDON.getSetting(key)
+    return default if value == "" else value == "true"
+
+
 def ensure_dir(path):
     if not os.path.isdir(path):
         os.makedirs(path)

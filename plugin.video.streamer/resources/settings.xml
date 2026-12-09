@@ -3,6 +3,7 @@
     <category label="Общи">
         <setting id="provider" type="enum" label="Торент провайдър" values="Internet Archive|rutor.info" default="0"/>
         <setting id="books_folder" type="folder" label="Папка за книгите (празно = в профила на Kodi)" default="" option="writeable"/>
+        <setting id="music_autoplay" type="bool" label="Музика: автоматично пускане на следващата песен" default="true"/>
         <setting id="elementum_port" type="number" label="Порт на Elementum" default="65220"/>
     </category>
     <category label="Провайдъри">

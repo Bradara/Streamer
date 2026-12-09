@@ -120,11 +120,23 @@ def item(item_id, kind, title, thumb):
     torrent = data["torrent"] or ""
     if not files:
         kodi.notify("Няма поддържани файлове в този запис")
+    tracks = [f for f in files if f["kind"] == AUDIO]
+    autoplay = kodi.setting_bool("music_autoplay", True) and len(tracks) > 1
+    if autoplay:
+        key = _save_tracks(item_id, title, thumb, torrent, tracks)
+        add_dir("[B]▶ Пусни всички (%d)[/B]" % len(tracks), url_for(action="playlist", key=key, start=0),
+                thumb=thumb or None, plot=plot, folder=False)
+    track_no = 0
     for f in files:
         oindex = "" if f["oindex"] is None else f["oindex"]
         label = "%s  [COLOR grey]%s %s[/COLOR]" % (
             os.path.basename(f["name"]), f.get("format", ""), human_size(f["size"]))
-        if f["kind"] in (VIDEO, AUDIO):
+        if autoplay and f["kind"] == AUDIO:
+            # plays this track and queues the following ones
+            add_dir(label, url_for(action="playlist", key=key, start=track_no),
+                    thumb=thumb or None, plot=plot, folder=False, info_type="music")
+            track_no += 1
+        elif f["kind"] in (VIDEO, AUDIO):
             url = url_for(action="play", url=f["url"] or "", torrent=torrent, oindex=oindex)
             add_dir(label, url, thumb=thumb or None, plot=plot, folder=False, playable=True,
                     info_type="music" if f["kind"] == AUDIO else "video")
@@ -134,6 +146,44 @@ def item(item_id, kind, title, thumb):
                     thumb=thumb or None, plot=plot, folder=False)
     xbmcplugin.setPluginCategory(HANDLE, title)
     end(KIND_CONTENT.get(kind, "files"))
+
+
+def _tracks_file(key):
+    return os.path.join(kodi.ensure_dir(os.path.join(kodi.PROFILE, "cache")), "tracks_%s.json" % key)
+
+
+def _save_tracks(item_id, title, thumb, torrent, tracks):
+    """Remember the track list of an item so a click can build the playlist without refetching."""
+    import hashlib
+    import json
+    key = hashlib.md5(("%s|%s" % (provider().id, item_id)).encode("utf-8")).hexdigest()[:16]
+    data = {"title": title, "thumb": thumb, "torrent": torrent,
+            "tracks": [{"name": t["name"], "url": t["url"] or "",
+                        "oindex": "" if t["oindex"] is None else t["oindex"]} for t in tracks]}
+    with open(_tracks_file(key), "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False)
+    return key
+
+
+def playlist(key, start):
+    """Fill Kodi's music playlist with the item's tracks and start at `start`."""
+    import json
+    with open(_tracks_file(key), encoding="utf-8") as fh:
+        data = json.load(fh)
+    pl = xbmc.PlayList(getattr(xbmc, "PLAYLIST_MUSIC", 0))
+    pl.clear()
+    for n, t in enumerate(data["tracks"], 1):
+        name = os.path.splitext(os.path.basename(t["name"]))[0]
+        li = xbmcgui.ListItem(name)
+        li.setProperty("IsPlayable", "true")
+        tag = li.getMusicInfoTag()
+        tag.setTitle(name)
+        tag.setAlbum(data["title"])
+        tag.setTrack(n)
+        if data["thumb"]:
+            li.setArt({"thumb": data["thumb"], "icon": data["thumb"]})
+        pl.add(url_for(action="play", url=t["url"], torrent=data["torrent"], oindex=t["oindex"]), li)
+    xbmc.Player().play(pl, startpos=min(max(start, 0), len(data["tracks"]) - 1))
 
 
 def play(url, torrent, oindex):
@@ -200,11 +250,31 @@ def _download_http(url, name, dest):
         dialog.close()
 
 
+def _ensure_elementum_download_path(port):
+    """Background downloads need Elementum's download folder (unset on a fresh install)."""
+    import xbmcaddon
+    el = xbmcaddon.Addon(elementum.ADDON_ID)
+    if el.getSetting("download_path") not in ("", "."):
+        return True
+    folder = kodi.ensure_dir(os.path.join(kodi.PROFILE, "elementum"))
+    if not xbmcgui.Dialog().yesno(
+            "Elementum",
+            "В Elementum не е зададена папка за сваляне, а тя е нужна за книгите.\n"
+            "Да я задам ли на:\n[COLOR grey]%s[/COLOR]" % folder):
+        kodi.notify("Задайте Download path в настройките на Elementum")
+        return False
+    el.setSetting("download_path", folder)
+    elementum.reload(port)
+    return True
+
+
 def _download_elementum(torrent, oindex, path, name, dest):
     import threading
     port = elementum_port()
     if not kodi.has_addon(elementum.ADDON_ID) or not elementum.is_running(port):
         kodi.notify("Elementum не работи (порт %d)" % port)
+        return False
+    if not _ensure_elementum_download_path(port):
         return False
     dialog = xbmcgui.DialogProgress()
     dialog.create("Сваляне през Elementum", "Свързване с пиърите…\n%s" % os.path.basename(name))
@@ -297,6 +367,8 @@ def run():
             results(params["kind"], params["q"], int(params.get("page", 1)))
         elif action == "item":
             item(params["id"], params["kind"], params.get("title", ""), params.get("thumb", ""))
+        elif action == "playlist":
+            playlist(params["key"], int(params.get("start", 0)))
         elif action == "play":
             play(params.get("url", ""), params.get("torrent", ""), params.get("oindex", ""))
         elif action == "getbook":
