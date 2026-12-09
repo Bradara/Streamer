@@ -8,6 +8,10 @@ Download of a single (non-video) file, e.g. a book:
         Blocks until torrent metadata arrives.
   2. GET http://127.0.0.1:<port>/files/<root>/<path> -> the file, served piece by piece as it downloads.
 """
+import base64
+import binascii
+import json
+import re
 import socket
 import urllib.parse
 
@@ -41,6 +45,34 @@ def reload(port=None):
     except Exception:
         pass  # Elementum's own settings monitor also triggers a reload
     time.sleep(2)
+
+
+def infohash_from_uri(uri):
+    """Lower-case hex info hash from a magnet link, or None."""
+    m = re.search(r"xt=urn:btih:([0-9a-zA-Z]+)", urllib.parse.unquote(uri or ""))
+    if not m:
+        return None
+    h = m.group(1)
+    if len(h) == 40:
+        return h.lower()
+    if len(h) == 32:  # base32 form
+        try:
+            return binascii.hexlify(base64.b32decode(h.upper())).decode()
+        except (binascii.Error, ValueError):
+            return None
+    return None
+
+
+def torrent_status(infohash, port=None):
+    """Entry of /torrents/list for the torrent (dict with progress, status, seeders...) or None.
+
+    `progress` (0-100) covers only the wanted files, i.e. our single file.
+    """
+    data = json.loads(net.get(_base(port) + "/torrents/list", timeout=15).decode("utf-8") or "[]")
+    for t in data or []:
+        if str(t.get("id", "")).lower() == infohash:
+            return t
+    return None
 
 
 def start_background(uri, oindex, port=None):

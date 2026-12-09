@@ -59,7 +59,7 @@ def download(url, dest_path, progress=None, chunk=64 * 1024, timeout=60):
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
-    if cancelled or (total and done < total):
+    if cancelled or done == 0 or (total and done < total):
         os.remove(tmp)
         return False
     os.replace(tmp, dest_path)

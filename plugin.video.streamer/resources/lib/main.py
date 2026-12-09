@@ -3,6 +3,7 @@
 import os
 import re
 import sys
+import time
 import urllib.parse
 
 import xbmc
@@ -21,6 +22,7 @@ HANDLE = int(sys.argv[1]) if len(sys.argv) > 1 else -1
 KIND_LABEL = {VIDEO: "Видео", AUDIO: "Музика", BOOK: "Книги"}
 KIND_CONTENT = {VIDEO: "movies", AUDIO: "songs", BOOK: "files"}
 PLAY_ELEMENTUM, PLAY_DIRECT = 0, 1
+STALL_SECONDS = 180  # give up a torrent download when progress does not move for this long
 
 
 def url_for(**params):
@@ -142,7 +144,8 @@ def item(item_id, kind, title, thumb):
                     info_type="music" if f["kind"] == AUDIO else "video")
         else:
             add_dir(label, url_for(action="getbook", id=item_id, name=f["name"], url=f["url"] or "",
-                                   torrent=torrent, oindex=oindex, path=f.get("path", "")),
+                                   torrent=torrent, oindex=oindex, path=f.get("path", ""),
+                                   size=f.get("size") or 0),
                     thumb=thumb or None, plot=plot, folder=False)
     xbmcplugin.setPluginCategory(HANDLE, title)
     end(KIND_CONTENT.get(kind, "files"))
@@ -211,22 +214,39 @@ def _safe(name):
     return re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "book"
 
 
-def getbook(item_id, name, url, torrent="", oindex="", path=""):
+def getbook(item_id, name, url, torrent="", oindex="", path="", size=0):
     from .books import reader
     folder = kodi.ensure_dir(os.path.join(kodi.books_dir(), _safe(item_id)))
     dest = os.path.join(folder, _safe(os.path.basename(name)))
+    if os.path.exists(dest) and not _complete(dest, size):
+        os.remove(dest)  # leftover of a failed download (e.g. an empty file)
     if not os.path.exists(dest):
         if url:
             ok = _download_http(url, name, dest)
         elif torrent and oindex != "" and path:
-            ok = _download_elementum(torrent, int(oindex), path, name, dest)
+            ok = _download_elementum(torrent, int(oindex), path, name, dest, size)
         else:
             kodi.notify("Тази книга не може да бъде свалена")
+            return
+        if ok and not _complete(dest, size):
+            kodi.log("downloaded file is incomplete: %s (%d of %d bytes)" % (
+                dest, os.path.getsize(dest) if os.path.exists(dest) else -1, size), error=True)
+            if os.path.exists(dest):
+                os.remove(dest)
+            kodi.notify("Файлът не се свали изцяло, опитайте пак")
             return
         if not ok:
             return
     if formats.book_type(dest):
         reader.open_book(dest)
+
+
+def _complete(path, size):
+    """A book file is usable if it is not empty and, when known, has the size from the torrent."""
+    if not os.path.isfile(path):
+        return False
+    actual = os.path.getsize(path)
+    return actual > 0 and (not size or actual == size)
 
 
 def _progress_cb(dialog, name):
@@ -268,16 +288,22 @@ def _ensure_elementum_download_path(port):
     return True
 
 
-def _download_elementum(torrent, oindex, path, name, dest):
+def _download_elementum(torrent, oindex, path, name, dest, size=0):
+    """Let Elementum download file `oindex` in the background, wait for it, then copy it to dest."""
+    import shutil
     import threading
+    import xbmcaddon
+    import xbmcvfs
     port = elementum_port()
     if not kodi.has_addon(elementum.ADDON_ID) or not elementum.is_running(port):
         kodi.notify("Elementum не работи (порт %d)" % port)
         return False
     if not _ensure_elementum_download_path(port):
         return False
+    title = os.path.basename(name)
     dialog = xbmcgui.DialogProgress()
-    dialog.create("Сваляне през Elementum", "Свързване с пиърите…\n%s" % os.path.basename(name))
+    dialog.create("Сваляне през Elementum", "Свързване с пиърите…\n%s" % title)
+    monitor = xbmc.Monitor()
     try:
         # Adding the torrent blocks until metadata arrives; do it in a thread so Cancel stays responsive
         result = {}
@@ -291,13 +317,52 @@ def _download_elementum(torrent, oindex, path, name, dest):
         worker = threading.Thread(target=start)
         worker.daemon = True
         worker.start()
-        monitor = xbmc.Monitor()
         while worker.is_alive():
             if dialog.iscanceled() or monitor.waitForAbort(0.5):
                 return False
         if "error" in result:
             raise result["error"]
-        dialog.update(0, "Сваляне…\n%s" % os.path.basename(name))
+
+        # Wait until Elementum reports the (only wanted) file as downloaded
+        infohash = elementum.infohash_from_uri(torrent)
+        if infohash:
+            last_change, last_progress, seen = time.time(), -1.0, False
+            while True:
+                if dialog.iscanceled() or monitor.waitForAbort(1):
+                    return False
+                try:
+                    st = elementum.torrent_status(infohash, port)
+                except Exception as e:
+                    kodi.log("torrent status failed: %r" % e)
+                    st = None
+                if st is None:
+                    if not seen and time.time() - last_change > 30:
+                        kodi.log("torrent %s not in /torrents/list, trying the file server" % infohash)
+                        break
+                    continue
+                if not seen:
+                    kodi.log("elementum torrent: %s" % st)
+                    seen = True
+                progress = float(st.get("progress") or 0)
+                dialog.update(int(progress), "%s  %.0f%%  (сийдъри: %s)\n%s" % (
+                    st.get("status", ""), progress, st.get("seeders", "?"), title))
+                if progress >= 100 or str(st.get("status", "")).lower() in ("finished", "seeding"):
+                    break
+                if progress != last_progress:
+                    last_progress, last_change = progress, time.time()
+                elif time.time() - last_change > STALL_SECONDS:
+                    kodi.notify("Свалянето не напредва (няма сийдъри?)")
+                    return False
+
+        # 1) copy straight from Elementum's download folder
+        download_path = xbmcaddon.Addon(elementum.ADDON_ID).getSetting("download_path")
+        local = os.path.join(xbmcvfs.translatePath(download_path), *path.split("/"))
+        kodi.log("book file in elementum folder: %s exists=%s" % (local, os.path.isfile(local)))
+        if os.path.isfile(local) and _complete(local, size):
+            shutil.copyfile(local, dest)
+            return True
+        # 2) otherwise through Elementum's HTTP file server
+        dialog.update(0, "Прехвърляне…\n%s" % title)
         return elementum.download_file(path, dest, _progress_cb(dialog, name), port)
     except elementum.StallError:
         kodi.notify("Няма данни от торента (няма сийдъри?)")
@@ -379,7 +444,8 @@ def run():
             play(params.get("url", ""), params.get("torrent", ""), params.get("oindex", ""))
         elif action == "getbook":
             getbook(params["id"], params["name"], params.get("url", ""),
-                    params.get("torrent", ""), params.get("oindex", ""), params.get("path", ""))
+                    params.get("torrent", ""), params.get("oindex", ""), params.get("path", ""),
+                    int(params.get("size") or 0))
         elif action == "open":
             from .books import reader
             reader.open_book(params["path"])
