@@ -22,7 +22,10 @@ DEFAULT_PORT = 65220
 
 
 def play_path(uri, oindex):
-    return "plugin://%s/play?%s" % (ADDON_ID, urllib.parse.urlencode({"uri": uri, "oindex": oindex}))
+    params = {"uri": uri}
+    if oindex != "" and oindex is not None:
+        params["oindex"] = oindex  # without it Elementum chooses the video file itself
+    return "plugin://%s/play?%s" % (ADDON_ID, urllib.parse.urlencode(params))
 
 
 def _base(port):

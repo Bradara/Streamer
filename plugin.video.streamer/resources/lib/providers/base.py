@@ -6,10 +6,14 @@ Every provider is a class with:
     categories()                -> [{'id', 'title', 'kind'}]
     browse(cat_id, page)        -> (items, has_more)
     search(query, kind, page)   -> (items, has_more)
-    files(item_id)              -> {'torrent': uri or None, 'files': [file, ...]}
+    files(item_id)              -> {'torrent': uri or None, 'files': [file, ...], 'imdb', 'name'}
+                                   or {'items': [item, ...]} for a sub-level (e.g. the seasons of a show)
+    kinds                       -> the kinds search() supports
 
 item = {'id', 'title', 'kind', 'plot', 'thumb', 'year'}
-file = {'name', 'size', 'kind', 'oindex' (index in .torrent or None), 'url' (direct http or None)}
+file = {'name', 'size', 'kind', 'oindex' (index in .torrent or None), 'url' (direct http or None),
+        'torrent' (optional: this file's own torrent, when an item has several)}
+oindex None with a torrent: Elementum picks the video itself (single-video torrents).
 """
 
 VIDEO = "video"
@@ -47,6 +51,7 @@ def human_size(n):
 class Provider(object):
     id = ""
     name = ""
+    kinds = (VIDEO, AUDIO, BOOK)
 
     def __init__(self, **options):
         pass

@@ -1,15 +1,14 @@
 # -*- coding: utf-8 -*-
 from .archive_org import ArchiveOrg
+from .eztv import Eztv
 from .rutor import Rutor
+from .yts import Yts
 
-# Order must match the "provider" enum in resources/settings.xml.
-PROVIDERS = [ArchiveOrg, Rutor]
+# Order of the providers on the start screen.
+PROVIDERS = [Rutor, Yts, Eztv, ArchiveOrg]
+BY_ID = {p.id: p for p in PROVIDERS}
 
 
-def get_provider(index=0, **options):
+def get_provider(provider_id, **options):
     """options are passed to the provider constructor (e.g. base_url); unknown ones are ignored."""
-    try:
-        cls = PROVIDERS[index]
-    except IndexError:
-        cls = PROVIDERS[0]
-    return cls(**options)
+    return BY_ID.get(provider_id, PROVIDERS[0])(**options)

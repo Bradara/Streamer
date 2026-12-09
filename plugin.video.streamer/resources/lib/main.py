@@ -13,11 +13,12 @@ import xbmcplugin
 from . import elementum, kodi, net
 from .books import formats
 from .books.progress import Progress
-from .providers import get_provider
+from .providers import BY_ID, PROVIDERS, get_provider
 from .providers.base import AUDIO, BOOK, VIDEO, human_size
 
 BASE_URL = sys.argv[0]
 HANDLE = int(sys.argv[1]) if len(sys.argv) > 1 else -1
+CURRENT_PROVIDER = None  # id of the provider the user is browsing (the "p" URL parameter)
 
 KIND_LABEL = {VIDEO: "Видео", AUDIO: "Музика", BOOK: "Книги"}
 KIND_CONTENT = {VIDEO: "movies", AUDIO: "songs", BOOK: "files"}
@@ -26,6 +27,8 @@ STALL_SECONDS = 180  # give up a torrent download when progress does not move fo
 
 
 def url_for(**params):
+    if CURRENT_PROVIDER and "p" not in params:
+        params["p"] = CURRENT_PROVIDER
     return BASE_URL + "?" + urllib.parse.urlencode(params)
 
 
@@ -50,8 +53,15 @@ def end(content="files", cache=True):
     xbmcplugin.endOfDirectory(HANDLE, cacheToDisc=cache)
 
 
-def provider():
-    return get_provider(kodi.setting_int("provider", 0), base_url=kodi.setting("rutor_url"))
+def enabled_providers():
+    on = [cls for cls in PROVIDERS if kodi.setting_bool("prov_" + cls.id, True)]
+    return on or [PROVIDERS[0]]
+
+
+def provider(provider_id=None):
+    provider_id = provider_id or CURRENT_PROVIDER or enabled_providers()[0].id
+    return get_provider(provider_id, base_url=kodi.setting(provider_id + "_url"),
+                        cache_dir=os.path.join(kodi.PROFILE, "cache"))
 
 
 def elementum_port():
@@ -61,37 +71,63 @@ def elementum_port():
 # ------------------------------------------------------------------ views
 
 def root():
-    prov = provider()
+    global CURRENT_PROVIDER
     progress = Progress(kodi.db_path())
     last = progress.last()
     progress.close()
     if last and os.path.exists(last[0]):
         add_dir("[B]Продължи четенето:[/B] %s (%d%%)" % (last[1], last[2]),
                 url_for(action="open", path=last[0]), folder=False)
-    for cat in prov.categories():
-        add_dir("[%s] %s" % (KIND_LABEL[cat["kind"]], cat["title"]),
-                url_for(action="browse", cat=cat["id"], kind=cat["kind"], page=1))
-    for kind in (VIDEO, AUDIO, BOOK):
-        add_dir("[B]Търсене: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind))
-    add_dir("[B]Моите книги[/B]", url_for(action="library"))
+    providers = enabled_providers()
+    if len(providers) == 1:
+        # a single provider: its menu right away, as before
+        CURRENT_PROVIDER = providers[0].id
+        _provider_entries(provider())
+        title = providers[0].name
+    else:
+        for cls in providers:
+            add_dir("[B]%s[/B]" % cls.name, url_for(action="provider", p=cls.id))
+        for kind in (VIDEO, AUDIO, BOOK):
+            if any(kind in cls.kinds for cls in providers):
+                add_dir("[B]Търсене във всички: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind))
+        title = kodi.ADDON_NAME
+    add_dir("[B]Моите книги[/B]", url_for(action="library", p=""))
     if xbmc.Player().isPlayingVideo():
-        add_dir("[B]Български субтитри за текущото видео[/B]", url_for(action="subs"), folder=False)
-    add_dir("Настройки", url_for(action="settings"), folder=False)
-    xbmcplugin.setPluginCategory(HANDLE, prov.name)
+        add_dir("[B]Български субтитри за текущото видео[/B]", url_for(action="subs", p=""), folder=False)
+    add_dir("Настройки", url_for(action="settings", p=""), folder=False)
+    xbmcplugin.setPluginCategory(HANDLE, title)
     end(cache=False)
 
 
-def list_items(items, has_more, next_url, kind):
+def _provider_entries(prov):
+    for cat in prov.categories():
+        add_dir("[%s] %s" % (KIND_LABEL[cat["kind"]], cat["title"]),
+                url_for(action="browse", cat=cat["id"], kind=cat["kind"], page=1))
+    for kind in prov.kinds:
+        add_dir("[B]Търсене: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind))
+
+
+def provider_menu():
+    prov = provider()
+    _provider_entries(prov)
+    xbmcplugin.setPluginCategory(HANDLE, prov.name)
+    end()
+
+
+def list_items(items, has_more, next_url, kind, finish=True):
     for it in items:
         label = it["title"] + (" (%s)" % it["year"] if it.get("year") else "")
         if it.get("info"):
             label += "  [COLOR grey]%s[/COLOR]" % it["info"]
-        add_dir(label,
-                url_for(action="item", id=it["id"], kind=kind, title=it["title"], thumb=it.get("thumb", "")),
-                thumb=it.get("thumb"), plot=it.get("plot", ""))
-    if has_more:
+        params = {"action": "item", "id": it["id"], "kind": kind, "title": it["title"], "thumb": it.get("thumb", "")}
+        if it.get("p"):
+            label = "[COLOR grey][%s][/COLOR] %s" % (BY_ID[it["p"]].name.split(" (")[0], label)
+            params["p"] = it["p"]
+        add_dir(label, url_for(**params), thumb=it.get("thumb"), plot=it.get("plot", ""))
+    if has_more and next_url:
         add_dir("[B]Следваща страница >>[/B]", next_url)
-    end(KIND_CONTENT.get(kind, "files"))
+    if finish:
+        end(KIND_CONTENT.get(kind, "files"))
 
 
 def browse(cat, kind, page):
@@ -108,14 +144,50 @@ def search(kind):
 
 
 def results(kind, query, page):
+    if not CURRENT_PROVIDER and len(enabled_providers()) > 1:
+        return results_all(kind, query)
     items, more = provider().search(query, kind, page)
     if not items and page == 1:
         kodi.notify("Няма резултати за „%s“" % query)
     list_items(items, more, url_for(action="results", kind=kind, q=query, page=page + 1), kind)
 
 
+def results_all(kind, query):
+    """Search every enabled provider that has this kind, in parallel; first page of each."""
+    import threading
+    found = {}
+
+    def run(cls):
+        try:
+            found[cls.id] = provider(cls.id).search(query, kind, 1)
+        except Exception as e:
+            kodi.log("search in %s failed: %r" % (cls.id, e), error=True)
+
+    providers = [cls for cls in enabled_providers() if kind in cls.kinds]
+    threads = [threading.Thread(target=run, args=(cls,)) for cls in providers]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(60)
+    total = 0
+    for cls in providers:
+        items, more = found.get(cls.id, ([], False))
+        total += len(items)
+        list_items([dict(it, p=cls.id) for it in items], False, None, kind, finish=False)
+        if more:
+            add_dir("[B]Още от %s >>[/B]" % cls.name,
+                    url_for(action="results", kind=kind, q=query, page=2, p=cls.id))
+    if not total:
+        kodi.notify("Няма резултати за „%s“" % query)
+    end(KIND_CONTENT.get(kind, "files"))
+
+
 def item(item_id, kind, title, thumb):
     data = provider().files(item_id)
+    if "items" in data:
+        # a sub-level, e.g. the seasons of a show
+        list_items(data["items"], False, None, kind)
+        return
     thumb = data.get("thumb") or thumb
     plot = data.get("plot", "")
     # book categories often hold audiobooks too, so show both there
@@ -133,6 +205,7 @@ def item(item_id, kind, title, thumb):
     track_no = 0
     for f in files:
         oindex = "" if f["oindex"] is None else f["oindex"]
+        torrent = f.get("torrent") or data["torrent"] or ""
         label = "%s  [COLOR grey]%s %s[/COLOR]" % (
             os.path.basename(f["name"]), f.get("format", ""), human_size(f["size"]))
         if autoplay and f["kind"] == AUDIO:
@@ -199,8 +272,9 @@ def playlist(key, start):
 def play(url, torrent, oindex, sub_info=None):
     mode = kodi.setting_int("ia_playback", PLAY_ELEMENTUM)
     path = None
-    # Elementum is used when chosen, or when there is no direct link at all (torrent-only providers)
-    if torrent and oindex != "" and (mode == PLAY_ELEMENTUM or not url):
+    # Elementum is used when chosen, or when there is no direct link at all (torrent-only providers).
+    # Without oindex Elementum picks the video itself (single-video torrents of YTS / EZTV).
+    if torrent and (oindex != "" or not url) and (mode == PLAY_ELEMENTUM or not url):
         if kodi.has_addon(elementum.ADDON_ID):
             path = elementum.play_path(torrent, oindex)
         elif url:
@@ -440,11 +514,16 @@ def delete(path):
 # ------------------------------------------------------------------ router
 
 def run():
+    global CURRENT_PROVIDER
     params = dict(urllib.parse.parse_qsl(sys.argv[2][1:] if len(sys.argv) > 2 else ""))
     action = params.get("action", "root")
+    if params.get("p") in BY_ID:
+        CURRENT_PROVIDER = params["p"]
     try:
         if action == "root":
             root()
+        elif action == "provider":
+            provider_menu()
         elif action == "browse":
             browse(params["cat"], params["kind"], int(params.get("page", 1)))
         elif action == "search":
@@ -483,5 +562,5 @@ def run():
         import traceback
         kodi.log(traceback.format_exc(), error=True)
         kodi.notify("Грешка: %s" % e)
-        if action in ("root", "browse", "results", "item", "library"):
+        if action in ("root", "provider", "browse", "results", "item", "library"):
             xbmcplugin.endOfDirectory(HANDLE, succeeded=False)

@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <settings>
     <category label="Общи">
-        <setting id="provider" type="enum" label="Торент провайдър" values="Internet Archive|rutor.info" default="0"/>
         <setting id="books_folder" type="folder" label="Папка за книгите (празно = в профила на Kodi)" default="" option="writeable"/>
         <setting id="music_autoplay" type="bool" label="Музика: автоматично пускане на следващата песен" default="true"/>
         <setting id="elementum_port" type="number" label="Порт на Elementum" default="65220"/>
     </category>
     <category label="Провайдъри">
-        <setting label="Internet Archive" type="lsep"/>
-        <setting id="ia_playback" type="enum" label="Начин на пускане" values="Торент през Elementum|Директно (HTTP)" default="0"/>
         <setting label="rutor.info" type="lsep"/>
-        <setting id="rutor_url" type="text" label="Адрес (огледало)" default="http://rutor.info"/>
+        <setting id="prov_rutor" type="bool" label="Включен" default="true"/>
+        <setting id="rutor_url" type="text" label="Адрес (огледало)" default="http://rutor.info" visible="eq(-1,true)"/>
+        <setting label="YTS (филми)" type="lsep"/>
+        <setting id="prov_yts" type="bool" label="Включен" default="true"/>
+        <setting id="yts_url" type="text" label="Адрес на API (огледало)" default="https://movies-api.accel.li/api/v2/" visible="eq(-1,true)"/>
+        <setting label="EZTV (сериали)" type="lsep"/>
+        <setting id="prov_eztv" type="bool" label="Включен" default="true"/>
+        <setting id="eztv_url" type="text" label="Адрес на API (огледало)" default="https://eztvx.to/api/" visible="eq(-1,true)"/>
+        <setting label="Internet Archive" type="lsep"/>
+        <setting id="prov_archive_org" type="bool" label="Включен" default="true"/>
+        <setting id="ia_playback" type="enum" label="Начин на пускане" values="Торент през Elementum|Директно (HTTP)" default="0" visible="eq(-1,true)"/>
     </category>
     <category label="Субтитри">
         <setting id="subs_auto" type="bool" label="Автоматично зареждане на български субтитри" default="true"/>

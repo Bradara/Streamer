@@ -36,7 +36,10 @@ CATEGORIES = [
     ("books_new", "Книги и аудиокниги – нови", BOOK, 11, SORT_NEW),
     ("books_top", "Книги и аудиокниги – най-свалени", BOOK, 11, SORT_SEEDS),
 ]
-SEARCH_CATEGORY = {VIDEO: 0, AUDIO: 2, BOOK: 11}
+SEARCH_CATEGORY = {AUDIO: 2, BOOK: 11}
+# rutor searches one category at a time: video search runs these in parallel
+# (foreign films, Russian films, foreign series, Russian series), so games and software stay out
+VIDEO_SEARCH_CATEGORIES = (1, 5, 4, 16)
 
 ROW_RE = re.compile(r'<tr class="(?:gai|tum)">(.*?)</tr>', re.S)
 LINK_RE = re.compile(r'<a href="/torrent/(\d+)/[^"]*">([^<]+)</a>')
@@ -65,8 +68,35 @@ class Rutor(Provider):
         return self._listing(self._get(path), cat[2], "/browse/%d/" % page)
 
     def search(self, query, kind, page=1):
-        path = "/search/%d/%d/000/%d/%s" % (
-            page - 1, SEARCH_CATEGORY[kind], SORT_SEEDS, urllib.parse.quote(query))
+        if kind != VIDEO:
+            return self._search(query, kind, SEARCH_CATEGORY[kind], page)
+        import threading
+        found = {}
+
+        def run(cat):
+            try:
+                found[cat] = self._search(query, kind, cat, page)
+            except Exception:
+                found[cat] = ([], False)
+
+        threads = [threading.Thread(target=run, args=(cat,)) for cat in VIDEO_SEARCH_CATEGORIES]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(60)
+        items, seen, has_more = [], set(), False
+        for cat in VIDEO_SEARCH_CATEGORIES:
+            cat_items, more = found.get(cat, ([], False))
+            has_more = has_more or more
+            for it in cat_items:
+                if it["id"] not in seen:
+                    seen.add(it["id"])
+                    items.append(it)
+        items.sort(key=lambda it: it.get("seeds", 0), reverse=True)
+        return items, has_more
+
+    def _search(self, query, kind, category, page):
+        path = "/search/%d/%d/000/%d/%s" % (page - 1, category, SORT_SEEDS, urllib.parse.quote(query))
         return self._listing(self._get(path), kind, "/search/%d/" % page)
 
     def _listing(self, page_html, kind, next_marker):
@@ -92,6 +122,7 @@ class Rutor(Provider):
                 "thumb": "",
                 "year": "",  # the year is already part of rutor titles
                 "info": "  ".join(info),
+                "seeds": int(seeds.group(1)) if seeds else 0,
             })
         # pager links point at the next page (0-based index == our 1-based current page)
         has_more = ('href="%s' % next_marker) in page_html
