@@ -15,6 +15,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 
 from .. import net
@@ -75,7 +76,12 @@ class Eztv(Provider):
         q = re.sub(r"[^\w ]+", " ", query.lower()).strip()
         if not q:
             return [], False
-        data = net.get_json(SUGGEST_URL % (q[0], urllib.parse.quote(q.replace(" ", "_"))))
+        try:
+            data = net.get_json(SUGGEST_URL % (urllib.parse.quote(q[0]), urllib.parse.quote(q.replace(" ", "_"))))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:  # IMDb answers 404 when nothing matches (e.g. a Cyrillic query)
+                return [], False
+            raise
         items = []
         for s in data.get("d") or []:
             if s.get("qid") not in ("tvSeries", "tvMiniSeries"):

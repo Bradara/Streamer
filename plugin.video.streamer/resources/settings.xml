@@ -38,6 +38,8 @@
         <setting id="os_apikey" type="text" label="API ключ" default=""/>
         <setting id="os_user" type="text" label="Потребител" default=""/>
         <setting id="os_pass" type="text" option="hidden" label="Парола" default=""/>
+        <setting label="SubSource.net (ползва се, ако има API ключ)" type="lsep"/>
+        <setting id="subsource_apikey" type="text" label="API ключ (профил → API)" default=""/>
         <setting label="Поддръжка на RAR архиви (инсталира vfs.libarchive)" type="action" action="InstallAddon(vfs.libarchive)"/>
     </category>
     <category label="Четец">

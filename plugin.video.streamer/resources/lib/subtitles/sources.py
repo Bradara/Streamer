@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Bulgarian subtitle sites. Pure Python, no Kodi imports.
 
-subs.sab.bz, subsunacs.net: HTML scraping. subsbg.com: its JSON catalog. OpenSubtitles.com: REST API.
+subs.sab.bz, subsunacs.net: HTML scraping. subsbg.com: its JSON catalog.
+OpenSubtitles.com, SubSource.net: REST APIs with the user's own key.
 
 Each source has:
     search(ctx)     -> [candidate, ...]
@@ -37,6 +38,7 @@ RAR_OPENER = None
 # Filled by the caller (Kodi settings):
 #   cache_dir: folder for small caches (subsbg.com catalog, OpenSubtitles login)
 #   opensubtitles: {"api_key", "username", "password"}
+#   subsource: {"api_key"}
 CONFIG = {}
 
 
@@ -472,6 +474,96 @@ class OpenSubtitles(object):
         return [(name, lambda: content)]
 
 
+class SubSourceError(Exception):
+    pass
+
+
+class SubSource(object):
+    """SubSource.net API v1 (the successor of Subscene). Free key from the account's API tab."""
+    id = "subsource"
+    name = "SubSource"
+    API = "https://api.subsource.net/api/v1"
+    LANGUAGE = "bulgarian"
+
+    def __init__(self):
+        self.key = (CONFIG.get("subsource") or {}).get("api_key")
+        if not self.key:
+            raise SubSourceError("no API key")
+
+    def _request(self, path, params=None, raw=False):
+        url = net.build_url(self.API + path, params)
+        req = urllib.request.Request(url, headers={"X-API-Key": self.key, "User-Agent": OpenSubtitles.USER_AGENT,
+                                                   "Accept": "application/zip" if raw else "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = resp.read()
+        except urllib.error.HTTPError as e:
+            try:
+                body = json.loads(e.read().decode("utf-8"))
+                message = body.get("message") or body.get("error")
+            except Exception:
+                message = None
+            raise SubSourceError("%s %s" % (e.code, message or e.reason))
+        return data if raw else json.loads(data.decode("utf-8"))
+
+    def _titles(self, ctx):
+        """SubSource's own entries (movieId) for the video: by IMDb id, else by title."""
+        series = ctx["season"] is not None
+        params = {"type": "series" if series else "movie"}
+        if series:
+            params["season"] = ctx["season"]
+        if ctx["imdb"]:
+            params.update(searchType="imdb", imdb=ctx["imdb"])
+        elif ctx["titles"]:
+            params.update(searchType="text", q=ctx["titles"][0])
+            if ctx["year"] and not series:
+                params["year"] = ctx["year"]
+        else:
+            return []
+        found = self._request("/movies/search", params).get("data") or []
+        if series:
+            found = [m for m in found if m.get("season") in (None, ctx["season"])]
+        if ctx["imdb"]:
+            found = [m for m in found if not m.get("imdbId") or m["imdbId"] == ctx["imdb"]] or found
+        return found[:2]
+
+    def search(self, ctx):
+        out = []
+        for movie in self._titles(ctx):
+            data = self._request("/subtitles", {"movieId": movie["movieId"], "language": self.LANGUAGE,
+                                                "limit": 100, "sort": "popular"})
+            for sub in data.get("data") or []:
+                if (sub.get("language") or "").lower() != self.LANGUAGE:
+                    continue
+                releases = [r for r in (sub.get("releaseInfo") or []) if r]
+                season = episode = None
+                if ctx["season"] is not None:
+                    season = movie.get("season") or ctx["season"]
+                    episodes = set(season_episode(r)[1] for r in releases) - {None}
+                    # one episode named in every release: an episode subtitle; otherwise a season pack
+                    episode = episodes.pop() if len(episodes) == 1 else None
+                out.append({
+                    "source": self.id,
+                    "id": "subsource:%s" % sub["subtitleId"],
+                    "subtitle_id": sub["subtitleId"],
+                    "title": movie.get("title") or "",
+                    "year": movie.get("releaseYear"),
+                    "season": season,
+                    "episode": episode,
+                    "imdb": movie.get("imdbId") or None,
+                    "cds": 1,  # 'files' counts the files of a season pack, not CDs
+                    "fps": _float(str(sub.get("framerate") or "")),
+                    "downloads": sub.get("downloads") or 0,
+                    "fmt": "",
+                    "info": " ".join(releases + [sub.get("commentary") or ""]).strip(),
+                    "url": "",
+                })
+        return out
+
+    def entries(self, cand):
+        return _unpack(self._request("/subtitles/%s/download" % cand["subtitle_id"], raw=True))
+
+
 def opensubtitles_hash(url, size, timeout=20):
     """OpenSubtitles hash of a remote video (needs HTTP Range support, e.g. Elementum's file server)."""
     block = 65536
@@ -507,4 +599,5 @@ def _read_range(url, start, block, timeout):
         return resp.read(block)
 
 
-SOURCES = {SabBz.id: SabBz, Unacs.id: Unacs, SubsBg.id: SubsBg, OpenSubtitles.id: OpenSubtitles}
+SOURCES = {SabBz.id: SabBz, Unacs.id: Unacs, SubsBg.id: SubsBg, OpenSubtitles.id: OpenSubtitles,
+           SubSource.id: SubSource}

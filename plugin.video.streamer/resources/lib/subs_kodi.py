@@ -112,6 +112,8 @@ def enabled_sources():
             out.append(source_id)
     if kodi.setting("os_apikey").strip():
         out.append("opensubtitles")
+    if kodi.setting("subsource_apikey").strip():
+        out.append("subsource")
     return tuple(out)
 
 
@@ -122,6 +124,7 @@ def _configure():
         "username": kodi.setting("os_user").strip(),
         "password": kodi.setting("os_pass"),
     }
+    sources.CONFIG["subsource"] = {"api_key": kodi.setting("subsource_apikey").strip()}
 
 
 def add_hash(ctx, player, source_ids):
@@ -349,7 +352,7 @@ def dialog_search(handle, params):
             li.setArt({"icon": str(rating), "thumb": "bg"})
             li.setProperty("sync", "true" if c["exact"] else "false")
             li.setProperty("hearing_imp", "false")
-            cand = {k: c.get(k) for k in ("source", "id", "url", "fps", "title", "file_id", "file_name")}
+            cand = {k: c.get(k) for k in ("source", "id", "url", "fps", "title", "file_id", "file_name", "subtitle_id")}
             url = "plugin://%s/?%s" % (params["_addon"], urllib.parse.urlencode({
                 "action": "download", "cand": json.dumps(cand), "ctx": json.dumps(small_ctx),
                 "fps": fps or ""}))

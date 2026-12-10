@@ -99,8 +99,17 @@ class ArchiveOrg(Provider):
         return self._query("(%s) AND %s" % (q, MEDIATYPE[kind]), kind, page)
 
     def search(self, query, kind, page=1):
-        q = "(%s) AND %s" % (query, MEDIATYPE[kind])
-        return self._query(q, kind, page)
+        # a plain query matches any text (descriptions, reviews), and sorted by downloads the
+        # popular but unrelated items win; title/author matches first, full text as a fallback
+        words = re.sub(r'[():"\[\]{}^~*?\\/+!-]', " ", query).split()
+        if not words:
+            return [], False
+        terms = " ".join(words)
+        fielded = "(title:(%s) OR creator:(%s)) AND %s" % (terms, terms, MEDIATYPE[kind])
+        items, more = self._query(fielded, kind, page)
+        if items or page > 1:
+            return items, more
+        return self._query("(%s) AND %s" % (terms, MEDIATYPE[kind]), kind, page)
 
     def files(self, item_id):
         meta = net.get_json(METADATA_URL % urllib.parse.quote(item_id))
