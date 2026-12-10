@@ -167,7 +167,7 @@ def root():
             add_dir("[B]%s[/B]" % cls.name, url_for(action="provider", p=cls.id))
         for kind in (VIDEO, AUDIO, BOOK):
             if any(kind in cls.kinds for cls in providers):
-                add_dir("[B]Търсене във всички: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind))
+                add_dir("[B]Търсене във всички: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind), folder=False)
         title = kodi.ADDON_NAME
     add_dir("[B]Моите книги[/B]", url_for(action="library", p=""))
     if xbmc.Player().isPlayingVideo():
@@ -182,7 +182,7 @@ def _provider_entries(prov):
         add_dir("[%s] %s" % (KIND_LABEL[cat["kind"]], cat["title"]),
                 url_for(action="browse", cat=cat["id"], kind=cat["kind"], page=1))
     for kind in prov.kinds:
-        add_dir("[B]Търсене: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind))
+        add_dir("[B]Търсене: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind), folder=False)
 
 
 def provider_menu():
@@ -221,8 +221,11 @@ def browse(cat, kind, page):
 
 
 def search(kind):
+    # The search entries are actions, not folders: Kodi ignores Container.Update while it is
+    # still loading a folder ("updating in progress"), so the results would never open.
     query = xbmcgui.Dialog().input("Търсене: %s" % KIND_LABEL[kind])
-    xbmcplugin.endOfDirectory(HANDLE, succeeded=False)
+    if HANDLE >= 0:  # an old folder link (e.g. a favourite) still has to be closed
+        xbmcplugin.endOfDirectory(HANDLE, succeeded=False)
     if query:
         # Redirect so "back" from results does not open the keyboard again
         xbmc.executebuiltin("Container.Update(%s)" % url_for(action="results", kind=kind, q=query, page=1))
