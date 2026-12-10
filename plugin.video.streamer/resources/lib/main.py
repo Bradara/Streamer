@@ -167,7 +167,7 @@ def root():
             add_dir("[B]%s[/B]" % cls.name, url_for(action="provider", p=cls.id))
         for kind in (VIDEO, AUDIO, BOOK):
             if any(kind in cls.kinds for cls in providers):
-                add_dir("[B]Търсене във всички: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind), folder=False)
+                add_dir("[B]Търсене във всички: %s[/B]" % KIND_LABEL[kind], url_for(action="search_menu", kind=kind))
         title = kodi.ADDON_NAME
     add_dir("[B]Моите книги[/B]", url_for(action="library", p=""))
     if xbmc.Player().isPlayingVideo():
@@ -182,7 +182,7 @@ def _provider_entries(prov):
         add_dir("[%s] %s" % (KIND_LABEL[cat["kind"]], cat["title"]),
                 url_for(action="browse", cat=cat["id"], kind=cat["kind"], page=1))
     for kind in prov.kinds:
-        add_dir("[B]Търсене: %s[/B]" % KIND_LABEL[kind], url_for(action="search", kind=kind), folder=False)
+        add_dir("[B]Търсене: %s[/B]" % KIND_LABEL[kind], url_for(action="search_menu", kind=kind))
 
 
 def provider_menu():
@@ -220,14 +220,74 @@ def browse(cat, kind, page):
     list_items(items, more, url_for(action="browse", cat=cat, kind=kind, page=page + 1), kind)
 
 
+SEARCH_HISTORY_MAX = 30
+
+
+def _history_file():
+    return os.path.join(kodi.ensure_dir(kodi.PROFILE), "search_history.json")
+
+
+def _load_history():
+    import json
+    try:
+        with open(_history_file(), encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_history(data):
+    import json
+    with open(_history_file(), "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False)
+
+
+def remember_query(kind, query):
+    """Put the query at the top of this kind's history (searches are shared by all sites)."""
+    data = _load_history()
+    queries = [q for q in data.get(kind, []) if q.lower() != query.lower()]
+    data[kind] = ([query] + queries)[:SEARCH_HISTORY_MAX]
+    _save_history(data)
+
+
+def search_menu(kind):
+    """"New search" and the earlier searches of this kind, newest first."""
+    add_dir("[B]Ново търсене...[/B]", url_for(action="search", kind=kind), folder=False)
+    queries = _load_history().get(kind, [])
+    for q in queries:
+        ctx = [("Изтрий от историята", "RunPlugin(%s)" % url_for(action="forget_query", kind=kind, q=q)),
+               ("Изчисти историята", "RunPlugin(%s)" % url_for(action="clear_history", kind=kind))]
+        add_dir(q, url_for(action="results", kind=kind, q=q, page=1), context=ctx)
+    xbmcplugin.setPluginCategory(HANDLE, "Търсене: %s" % KIND_LABEL[kind])
+    end(cache=False)
+
+
+def forget_query(kind, query):
+    data = _load_history()
+    data[kind] = [q for q in data.get(kind, []) if q != query]
+    _save_history(data)
+    xbmc.executebuiltin("Container.Refresh")
+
+
+def clear_history(kind):
+    if xbmcgui.Dialog().yesno("Streamer", "Да се изчисти ли историята на търсенията (%s)?" % KIND_LABEL[kind]):
+        data = _load_history()
+        data.pop(kind, None)
+        _save_history(data)
+        xbmc.executebuiltin("Container.Refresh")
+
+
 def search(kind):
-    # The search entries are actions, not folders: Kodi ignores Container.Update while it is
+    # "New search" is an action, not a folder: Kodi ignores Container.Update while it is
     # still loading a folder ("updating in progress"), so the results would never open.
     query = xbmcgui.Dialog().input("Търсене: %s" % KIND_LABEL[kind])
     if HANDLE >= 0:  # an old folder link (e.g. a favourite) still has to be closed
         xbmcplugin.endOfDirectory(HANDLE, succeeded=False)
+    query = (query or "").strip()
     if query:
-        # Redirect so "back" from results does not open the keyboard again
+        remember_query(kind, query)
+        # Redirect so "back" from results returns to the search list, not the keyboard
         xbmc.executebuiltin("Container.Update(%s)" % url_for(action="results", kind=kind, q=query, page=1))
 
 
@@ -616,8 +676,14 @@ def run():
             provider_menu()
         elif action == "browse":
             browse(params["cat"], params["kind"], int(params.get("page", 1)))
+        elif action == "search_menu":
+            search_menu(params["kind"])
         elif action == "search":
             search(params["kind"])
+        elif action == "forget_query":
+            forget_query(params["kind"], params["q"])
+        elif action == "clear_history":
+            clear_history(params["kind"])
         elif action == "results":
             results(params["kind"], params["q"], int(params.get("page", 1)))
         elif action == "item":
@@ -652,5 +718,5 @@ def run():
         import traceback
         kodi.log(traceback.format_exc(), error=True)
         kodi.notify("Грешка: %s" % e)
-        if action in ("root", "provider", "browse", "results", "item", "library"):
+        if action in ("root", "provider", "browse", "results", "item", "library", "search_menu"):
             xbmcplugin.endOfDirectory(HANDLE, succeeded=False)
