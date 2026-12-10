@@ -21,6 +21,12 @@
         <setting label="Internet Archive" type="lsep"/>
         <setting id="prov_archive_org" type="bool" label="Включен" default="true"/>
         <setting id="ia_playback" type="enum" label="Начин на пускане" values="Торент през Elementum|Директно (HTTP)" default="0" visible="eq(-1,true)"/>
+        <setting label="Читанка (български книги)" type="lsep"/>
+        <setting id="prov_chitanka" type="bool" label="Включен" default="true"/>
+        <setting id="chitanka_url" type="text" label="Адрес (огледало)" default="https://chitanka.info" visible="eq(-1,true)"/>
+        <setting label="RuLit (български книги)" type="lsep"/>
+        <setting id="prov_rulit" type="bool" label="Включен" default="true"/>
+        <setting id="rulit_url" type="text" label="Адрес (огледало)" default="https://www.rulit.me" visible="eq(-1,true)"/>
     </category>
     <category label="Информация (TMDB)">
         <setting label="Заглавия, резюмета, постери и актьори от themoviedb.org" type="lsep"/>

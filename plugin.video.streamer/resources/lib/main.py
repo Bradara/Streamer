@@ -312,6 +312,9 @@ def results_all(kind, query):
             kodi.log("search in %s failed: %r" % (cls.id, e), error=True)
 
     providers = [cls for cls in enabled_providers() if kind in cls.kinds]
+    if kind == BOOK:
+        # book-only libraries (books in Bulgarian) before the general torrent sites
+        providers.sort(key=lambda cls: len(cls.kinds) > 1)
     threads = [threading.Thread(target=run, args=(cls,)) for cls in providers]
     for t in threads:
         t.start()
@@ -333,8 +336,10 @@ def results_all(kind, query):
 def item(item_id, kind, title, thumb):
     data = provider().files(item_id)
     if "items" in data:
-        # a sub-level, e.g. the seasons of a show
-        list_items(data["items"], False, None, kind)
+        # a sub-level, e.g. the seasons of a show; "next" is the id of its next page, if any
+        nxt = data.get("next")
+        list_items(data["items"], bool(nxt),
+                   url_for(action="item", id=nxt, kind=kind, title=title, thumb=thumb) if nxt else None, kind)
         return
     thumb = data.get("thumb") or thumb
     plot = data.get("plot", "")

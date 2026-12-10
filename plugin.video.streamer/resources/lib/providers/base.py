@@ -8,6 +8,7 @@ Every provider is a class with:
     search(query, kind, page)   -> (items, has_more)
     files(item_id)              -> {'torrent': uri or None, 'files': [file, ...], 'imdb', 'name'}
                                    or {'items': [item, ...]} for a sub-level (e.g. the seasons of a show)
+                                   (+ 'next': the item id of its next page, when it has pages)
     kinds                       -> the kinds search() supports
 
 item = {'id', 'title', 'kind', 'plot', 'thumb', 'year'}

@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 from .archive_org import ArchiveOrg
+from .chitanka import Chitanka
 from .eztv import Eztv
+from .rulit import Rulit
 from .rutor import Rutor
 from .tpb import Tpb
 from .yts import Yts
 
 # Order of the providers on the start screen.
-PROVIDERS = [Rutor, Yts, Eztv, Tpb, ArchiveOrg]
+PROVIDERS = [Rutor, Yts, Eztv, Tpb, ArchiveOrg, Chitanka, Rulit]
 BY_ID = {p.id: p for p in PROVIDERS}
 
 
