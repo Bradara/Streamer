@@ -251,7 +251,11 @@ class TextReader(xbmcgui.WindowXMLDialog):
 
 
 class Narrator(threading.Thread):
-    """Reads the pages aloud with Edge TTS and turns the pages as it goes."""
+    """Reads the pages aloud and turns the pages as it goes.
+
+    Bulgarian text is read by BGMTTS (on a computer in the home network) when chosen in the settings; everything
+    else, and Bulgarian when that computer does not answer, by Edge TTS.
+    """
 
     def __init__(self, reader):
         threading.Thread.__init__(self)
@@ -266,16 +270,28 @@ class Narrator(threading.Thread):
         self.monitor = xbmc.Monitor()
         self.current_file = None
         self.cache = kodi.ensure_dir(os.path.join(kodi.PROFILE, "cache", "tts"))
-        self.voice, self.rate = self._voice_settings()
+        self.engine, self.voice, self.rate = self._voice_settings()
         self.prefetch = {}
 
     def _voice_settings(self):
-        from ..tts import edge
+        from ..tts import bgmtts, edge
         lang = ["auto", "bg", "ru", "en"][min(max(kodi.setting_int("tts_lang", 0), 0), 3)]
         if lang == "auto":
             lang = edge.detect_language(self.text)
+        rate = kodi.setting_int("tts_rate", 0)
+        if lang == "bg" and kodi.setting_int("tts_engine", 0) == 1:
+            index = min(max(kodi.setting_int("bgmtts_voice", 0), 0), len(bgmtts.VOICES) - 1)
+            return "bgmtts", bgmtts.VOICES[index][0], rate
         gender = 1 if kodi.setting_int("tts_gender", 0) == 1 else 0
-        return edge.VOICES[lang][gender], kodi.setting_int("tts_rate", 0)
+        return "edge", edge.VOICES[lang][gender], rate
+
+    def _fall_back_to_edge(self, error):
+        """The BGMTTS computer does not answer: go on with Edge's Bulgarian voice."""
+        from ..tts import edge
+        kodi.log("bgmtts failed, using Edge: %r" % error, error=True)
+        kodi.notify("BGMTTS не отговаря, чете гласът на Edge")
+        gender = 1 if kodi.setting_int("tts_gender", 0) == 1 else 0
+        self.engine, self.voice = "edge", edge.VOICES["bg"][gender]
 
     # control from the UI thread
     def stop(self):
@@ -301,18 +317,28 @@ class Narrator(threading.Thread):
 
     # worker
     def _audio_file(self, index):
-        """Synthesize page `index` (cached on disk). Returns the mp3 path or None for empty pages."""
-        from ..tts import edge
+        """Synthesize page `index` (cached on disk). Returns the audio path or None for empty pages."""
+        from ..tts import bgmtts, edge
         text = formats.page_text(self.text, self.pages[index])
         if not text:
             return None
-        key = hashlib.md5(("%s|%s|%s" % (self.voice, self.rate, text)).encode("utf-8")).hexdigest()
-        path = os.path.join(self.cache, key + ".mp3")
+        engine, voice = self.engine, self.voice
+        key = hashlib.md5(("%s|%s|%s|%s" % (engine, voice, self.rate, text)).encode("utf-8")).hexdigest()
+        path = os.path.join(self.cache, key + (".wav" if engine == "bgmtts" else ".mp3"))
         if not os.path.exists(path):
-            audio = edge.synthesize(text, self.voice, self.rate)
-            with open(path + ".part", "wb") as fh:
+            if engine == "bgmtts":
+                try:
+                    audio = bgmtts.synthesize(text, kodi.setting("bgmtts_server"), voice, self.rate)
+                except Exception as e:
+                    if self.engine == "bgmtts":
+                        self._fall_back_to_edge(e)
+                    return self._audio_file(index)
+            else:
+                audio = edge.synthesize(text, voice, self.rate)
+            part = "%s.%d.part" % (path, threading.current_thread().ident or 0)
+            with open(part, "wb") as fh:
                 fh.write(audio)
-            os.replace(path + ".part", path)
+            os.replace(part, path)
         return path
 
     def _prefetch(self, index):
@@ -343,6 +369,8 @@ class Narrator(threading.Thread):
     def run(self):
         self._clean_cache()
         index = self.next_page
+        if self.engine == "bgmtts":
+            kodi.notify("BGMTTS подготвя четенето...")  # the first page takes a few seconds on the computer
         try:
             while not self.stopped.is_set() and index < len(self.pages):
                 self.jumped.clear()

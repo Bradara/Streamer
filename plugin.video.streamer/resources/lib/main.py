@@ -666,6 +666,26 @@ def delete(path):
     xbmc.executebuiltin("Container.Refresh")
 
 
+def bgmtts_test():
+    """Settings button: is the BGMTTS computer there? Then say a sentence with the chosen voice."""
+    from .tts import bgmtts
+    server = kodi.setting("bgmtts_server")
+    voice = bgmtts.VOICES[min(max(kodi.setting_int("bgmtts_voice", 0), 0), len(bgmtts.VOICES) - 1)]
+    try:
+        info = bgmtts.ping(server)
+        audio = bgmtts.synthesize("Здравейте! Аз съм %s и ще ви чета книгите." % voice[1], server, voice[0],
+                                  kodi.setting_int("tts_rate", 0))
+    except Exception as e:
+        xbmcgui.Dialog().ok("BGMTTS", "Няма връзка с %s\n%s\n\nПуснат ли е BGMTTS сървърът на компютъра?"
+                            % (bgmtts.server_url(server), e))
+        return
+    path = os.path.join(kodi.ensure_dir(os.path.join(kodi.PROFILE, "cache", "tts")), "bgmtts_test.wav")
+    with open(path, "wb") as fh:
+        fh.write(audio)
+    kodi.notify("BGMTTS %s работи" % info.get("version", ""))
+    xbmc.Player().play(path)
+
+
 # ------------------------------------------------------------------ router
 
 def run():
@@ -716,6 +736,8 @@ def run():
             library()
         elif action == "delete":
             delete(params["path"])
+        elif action == "bgmtts_test":
+            bgmtts_test()
         elif action == "settings":
             kodi.ADDON.openSettings()
     except Exception as e:

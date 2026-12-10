@@ -58,9 +58,13 @@
         <setting id="reader_cpl" type="number" label="Символи на ред (една страница)" default="95"/>
         <setting id="reader_cpl2" type="number" label="Символи на ред (две страници)" default="45"/>
         <setting id="reader_lpp" type="number" label="Редове на страница" default="19"/>
-        <setting label="Четене на глас (Microsoft Edge)" type="lsep"/>
+        <setting label="Четене на глас" type="lsep"/>
         <setting id="tts_lang" type="enum" label="Език" values="Автоматично|Български|Руски|Английски" default="0"/>
-        <setting id="tts_gender" type="enum" label="Глас" values="Женски|Мъжки" default="0"/>
         <setting id="tts_rate" type="slider" label="Скорост (%)" range="-50,5,50" option="int" default="0"/>
+        <setting id="tts_engine" type="enum" label="Глас за български" values="Microsoft Edge (интернет)|BGMTTS (компютър в мрежата)" default="0"/>
+        <setting id="bgmtts_server" type="text" label="BGMTTS: адрес на компютъра" default="http://192.168.0.85:5180" visible="eq(-1,1)"/>
+        <setting id="bgmtts_voice" type="enum" label="BGMTTS: глас" values="Симона|Симона 2|Симона 3|Симеон|Симеон 2" default="0" visible="eq(-2,1)"/>
+        <setting label="BGMTTS: проба на гласа" type="action" action="RunPlugin(plugin://plugin.video.streamer/?action=bgmtts_test)" visible="eq(-3,1)"/>
+        <setting id="tts_gender" type="enum" label="Microsoft Edge: глас" values="Женски|Мъжки" default="0"/>
     </category>
 </settings>

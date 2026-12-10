@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-<addon id="plugin.video.streamer" name="Streamer" version="0.8.7" provider-name="Atanas Nikolov">
+<addon id="plugin.video.streamer" name="Streamer" version="0.8.8" provider-name="Atanas Nikolov">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="plugin.video.elementum" optional="true"/>
@@ -16,7 +16,8 @@
         <description lang="en_GB">Browse torrent provider catalogs by category. Video and music stream via Elementum; books (EPUB, FB2, TXT, CBZ) are downloaded and read in a built-in reader that remembers your position.</description>
         <platform>all</platform>
         <license>MIT; resources/lib/tts/edge_drm.py: LGPL-3.0</license>
-        <news>0.8.7 - Нов доставчик: RuLit (rulit.me) - около 15 700 книги на български: нови, най-четени, жанрове, търсене.
+        <news>0.8.8 - Четене на глас: български глас BGMTTS от компютър в домашната мрежа (tools/bgmtts_server.py).
+0.8.7 - Нов доставчик: RuLit (rulit.me) - около 15 700 книги на български: нови, най-четени, жанрове, търсене.
 0.8.6 - Нов доставчик: Читанка (chitanka.info) - книги на български: нови, жанрове, търсене по заглавие и автор, EPUB/FB2 директно.
 0.8.5 - Нов доставчик: The Pirate Bay (филми, сериали, музика, книги; топ 100 и търсене).
 0.8.4 - Търсене: помни предишните търсения (Ново търсене + история; изтриване от контекстното меню).
