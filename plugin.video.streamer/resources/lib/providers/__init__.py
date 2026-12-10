@@ -2,10 +2,11 @@
 from .archive_org import ArchiveOrg
 from .eztv import Eztv
 from .rutor import Rutor
+from .tpb import Tpb
 from .yts import Yts
 
 # Order of the providers on the start screen.
-PROVIDERS = [Rutor, Yts, Eztv, ArchiveOrg]
+PROVIDERS = [Rutor, Yts, Eztv, Tpb, ArchiveOrg]
 BY_ID = {p.id: p for p in PROVIDERS}
 
 

@@ -15,6 +15,9 @@
         <setting label="EZTV (сериали)" type="lsep"/>
         <setting id="prov_eztv" type="bool" label="Включен" default="true"/>
         <setting id="eztv_url" type="text" label="Адрес на API (огледало)" default="https://eztvx.to/api/" visible="eq(-1,true)"/>
+        <setting label="The Pirate Bay" type="lsep"/>
+        <setting id="prov_tpb" type="bool" label="Включен" default="true"/>
+        <setting id="tpb_url" type="text" label="Адрес на API (огледало)" default="https://apibay.org" visible="eq(-1,true)"/>
         <setting label="Internet Archive" type="lsep"/>
         <setting id="prov_archive_org" type="bool" label="Включен" default="true"/>
         <setting id="ia_playback" type="enum" label="Начин на пускане" values="Торент през Elementum|Директно (HTTP)" default="0" visible="eq(-1,true)"/>
