@@ -34,7 +34,7 @@ def url_for(**params):
 
 def add_dir(label, url, thumb=None, plot="", folder=True, playable=False, context=None, info_type="video",
             meta=None, file_name=None, stats=""):
-    """stats: a short torrent line (seeders, leechers) shown above the description."""
+    """stats: torrent name and seeders/leechers, shown above the description."""
     li = xbmcgui.ListItem(label)
     if thumb:
         li.setArt({"thumb": thumb, "icon": thumb, "poster": thumb})
@@ -42,6 +42,8 @@ def add_dir(label, url, thumb=None, plot="", folder=True, playable=False, contex
         apply_meta(li, meta, file_name)
     if stats:
         text = (meta and meta["plot"]) or plot
+        if text and text.strip() == stats.split("\n")[0].strip():
+            text = ""  # the plot is only the torrent name, already the first line
         li.getVideoInfoTag().setPlot("[B]%s[/B]" % stats + ("\n\n" + text if text else ""))
     elif plot and not (meta and meta["plot"]):
         if info_type == "music":
@@ -213,7 +215,7 @@ def list_items(items, has_more, next_url, kind, finish=True):
             params["p"] = it["p"]
         stats = ""
         if "seeds" in it:
-            stats = "S: %d, L: %d" % (it["seeds"], it.get("leeches", 0))
+            stats = "%s\nS: %d, L: %d" % (it["title"], it["seeds"], it.get("leeches", 0))
         add_dir(label, url_for(**params), thumb=it.get("thumb"), plot=it.get("plot", ""), meta=m,
                 file_name=None if it.get("meta_title", True) else it.get("plot"), stats=stats)
     if has_more and next_url:
