@@ -45,6 +45,7 @@ ROW_RE = re.compile(r'<tr class="(?:gai|tum)">(.*?)</tr>', re.S)
 LINK_RE = re.compile(r'<a href="/torrent/(\d+)/[^"]*">([^<]+)</a>')
 SIZE_RE = re.compile(r'<td align="right">([\d.]+)&nbsp;(\w+)</td>')
 SEEDS_RE = re.compile(r'class="green">.*?&nbsp;(\d+)</span>', re.S)
+PEERS_RE = re.compile(r'class="red">.*?&nbsp;(\d+)</span>', re.S)
 
 
 class Rutor(Provider):
@@ -109,6 +110,7 @@ class Rutor(Provider):
             title = html.unescape(link.group(2)).strip()
             size = SIZE_RE.findall(row)
             seeds = SEEDS_RE.search(row)
+            peers = PEERS_RE.search(row)
             info = []
             if size:
                 info.append("%s %s" % size[-1])
@@ -123,6 +125,7 @@ class Rutor(Provider):
                 "year": "",  # the year is already part of rutor titles
                 "info": "  ".join(info),
                 "seeds": int(seeds.group(1)) if seeds else 0,
+                "leeches": int(peers.group(1)) if peers else 0,
             })
         # pager links point at the next page (0-based index == our 1-based current page)
         has_more = ('href="%s' % next_marker) in page_html

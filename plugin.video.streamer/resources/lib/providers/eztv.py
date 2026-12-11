@@ -64,6 +64,8 @@ class Eztv(Provider):
                 "thumb": _thumb(t),
                 "year": "",
                 "info": "S:%s" % t.get("seeds", 0),
+                "seeds": int(t.get("seeds") or 0),
+                "leeches": int(t.get("peers") or 0),
                 "imdb": _tt(t.get("imdb_id")),
                 "meta_title": False,  # an episode: keep its name, the plot holds the file name
             })

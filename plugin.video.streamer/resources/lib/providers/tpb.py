@@ -119,6 +119,7 @@ class Tpb(Provider):
                 "year": "",
                 "info": "  ".join(info),
                 "seeds": int(t.get("seeders") or 0),
+                "leeches": int(t.get("leechers") or 0),
                 "imdb": t.get("imdb") or "",
                 "meta_title": False,  # keep the release name: there are many releases of one film
             })
