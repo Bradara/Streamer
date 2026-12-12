@@ -20,7 +20,7 @@ import traceback
 import urllib.parse
 
 from . import catalogs, streams, subs
-from .common import DEFAULTS, HERE, KODI_ADDON, VERSION, log, parse_config
+from .common import BG_PREFIX, DEFAULTS, HERE, KODI_ADDON, VERSION, log, parse_config, plain_id
 
 RESOURCES = ("manifest.json", "catalog", "meta", "stream", "subtitles", "sub", "configure", "logo.png")
 # seconds Vercel's CDN (s-maxage) and Stremio (max-age) may keep an answer
@@ -44,12 +44,12 @@ def manifest(cfg, base):
         "logo": base + "/logo.png",
         "resources": [
             "catalog",
-            {"name": "meta", "types": ["movie", "series"], "idPrefixes": ["streamer:"]},
-            {"name": "stream", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:"]},
-            {"name": "subtitles", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:"]},
+            {"name": "meta", "types": ["movie", "series"], "idPrefixes": ["streamer:", BG_PREFIX]},
+            {"name": "stream", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:", BG_PREFIX]},
+            {"name": "subtitles", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:", BG_PREFIX]},
         ],
         "types": ["movie", "series"],
-        "idPrefixes": ["tt", "streamer:"],
+        "idPrefixes": ["tt", "streamer:", BG_PREFIX],
         "catalogs": catalogs.manifest_catalogs(cfg),
         "behaviorHints": {"configurable": True, "configurationRequired": False},
     }
@@ -155,14 +155,14 @@ def route(environ):
             log("catalog %s %s: %s" % (rid, extra, traceback.format_exc()))
             return "200 OK", "application/json", b'{"metas":[]}', ERROR_CACHE
     if res == "meta":
-        if not rid.startswith("streamer:"):
+        if not rid.startswith(("streamer:", BG_PREFIX)):
             raise NotFound()
         return _json({"meta": catalogs.meta(type_, rid, cfg)}, "meta")
     if res == "stream":
-        return _json({"streams": streams.streams(type_, rid, cfg)}, "stream")
+        return _json({"streams": streams.streams(type_, plain_id(rid), cfg)}, "stream")
     if res == "subtitles":
         try:
-            return _json({"subtitles": subs.search(type_, rid, extra, cfg, base_cfg)}, "subtitles")
+            return _json({"subtitles": subs.search(type_, plain_id(rid), extra, cfg, base_cfg)}, "subtitles")
         except Exception:
             log("subtitles %s: %s" % (rid, traceback.format_exc()))
             return "200 OK", "application/json", b'{"subtitles":[]}', ERROR_CACHE

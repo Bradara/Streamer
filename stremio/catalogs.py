@@ -9,7 +9,7 @@ own meta page.
 import os
 import re
 
-from .common import enabled, human_size, log, make_id, memo, parse_id, pmap, tmdb
+from .common import BG_PREFIX, enabled, human_size, log, make_id, memo, parse_id, pmap, tmdb
 from resources.lib import meta as meta_mod, net
 from resources.lib.providers import ArchiveOrg, Rutor, Tpb, Yts
 from resources.lib.providers import archive_org, rutor as rutor_mod, yts as yts_mod
@@ -218,6 +218,8 @@ def _enrich(metas, cfg):
         info = infos.get(m["id"])
         if info:
             _apply(m, info)
+        if m["id"].startswith("tt"):
+            m["id"] = BG_PREFIX + m["id"]  # our Bulgarian meta page (see common.BG_PREFIX)
     # rutor / unknown releases: a TMDB search by the English title and year
     rest = [m for m in metas if not m["id"].startswith("tt") and m.get("_title")]
     found = pmap(lambda m: tmdb_search(tm, m["_title"], m.get("_year"), m["type"] == "series"), rest, 16)
@@ -238,8 +240,6 @@ def _apply(m, info):
         m["releaseInfo"] = str(info["year"])
     if info.get("genres"):
         m["genres"] = info["genres"]
-    if info.get("rating"):
-        m["imdbRating"] = "%.1f" % info["rating"]
 
 
 def tmdb_search(tm, title, year, tv):
@@ -297,6 +297,8 @@ def video_files(det):
 
 
 def meta(type_, sid, cfg):
+    if sid.startswith(BG_PREFIX):
+        return imdb_meta(type_, sid[len(BG_PREFIX):], cfg)
     prov_name, item_id, title, _ = parse_id(sid)
     det = files(prov_name, item_id, cfg)
     vids = video_files(det)
@@ -360,3 +362,106 @@ def series_videos(sid, vids, default_season):
             "episode": e,
         })
     return videos
+
+
+# ---------------------------------------------------------------- Bulgarian meta pages of IMDb titles
+
+def imdb_meta(type_, imdb, cfg):
+    """Meta page of a film or show from TMDB in Bulgarian; Cinemeta's when TMDB does not know it.
+
+    The id is ours (stbg:tt...), the videos are plain tt... / tt...:season:episode, so Stremio asks
+    every add-on for their streams and subtitles, as it does from Cinemeta's page.
+    """
+    tm = tmdb(cfg)
+    info = None
+    if tm:
+        try:
+            info = tm.lookup(imdb)
+        except Exception as e:
+            log("TMDB %s: %r" % (imdb, e))
+    want_tv = type_ == "series"
+    if not info or (info["kind"] == "tv") != want_tv:
+        return _cinemeta_page(type_, imdb)
+
+    m = {
+        "id": BG_PREFIX + imdb,
+        "type": type_,
+        "name": info["title"],
+        "poster": info.get("poster") or METAHUB_POSTER % imdb,
+        "background": info.get("fanart") or None,
+        "description": info.get("plot") or "",
+        "releaseInfo": str(info.get("year") or ""),
+        "genres": info.get("genres") or [],
+        "cast": [c["name"] for c in info.get("cast") or []][:10],
+        "director": info.get("directors") or [],
+        "country": ", ".join(info.get("countries") or []),
+        "imdb_id": imdb,
+        "links": [{"name": "IMDb", "category": "imdb", "url": "https://www.imdb.com/title/%s/" % imdb}],
+    }
+    if info.get("original_title") and info["original_title"] != info["title"]:
+        m["description"] = "%s\n\n%s" % (info["original_title"], m["description"])
+    if info.get("duration"):
+        m["runtime"] = "%d мин." % (info["duration"] // 60)
+    if info.get("tagline"):
+        m["description"] = "%s\n\n%s" % (m["description"], info["tagline"])
+    if want_tv:
+        m["videos"] = tmdb_episodes(tm, info["tmdb"], imdb)
+        if not m["videos"]:  # TMDB has no seasons for it: Cinemeta's episode list, Bulgarian page
+            m["videos"] = _cinemeta_page(type_, imdb).get("videos") or []
+    else:
+        m["behaviorHints"] = {"defaultVideoId": imdb}
+    return {k: v for k, v in m.items() if v not in (None, "", [])}
+
+
+def _cinemeta_page(type_, imdb):
+    data = memo(("cinemeta_page", type_, imdb), 86400,
+                lambda: net.get_json(CINEMETA % (type_, imdb), timeout=10).get("meta") or {})
+    m = dict(data)
+    m["id"] = BG_PREFIX + imdb
+    m["type"] = type_
+    if type_ != "series":
+        m["behaviorHints"] = dict(m.get("behaviorHints") or {}, defaultVideoId=imdb)
+    return m
+
+
+def tmdb_episodes(tm, tmdb_id, imdb):
+    """Stremio videos of every season (specials too), Bulgarian names; English plots where missing."""
+    def run():
+        show = tm._get("tv/%s" % tmdb_id, language=tm.lang) or {}
+        numbers = [s["season_number"] for s in show.get("seasons") or [] if s.get("episode_count")]
+        seasons = pmap(lambda n: _season(tm, tmdb_id, n), numbers, workers=8, timeout=20)
+        videos = []
+        for n, episodes in zip(numbers, seasons):
+            for ep in episodes or []:
+                e = ep.get("episode_number")
+                if e is None:
+                    continue
+                v = {
+                    "id": "%s:%d:%d" % (imdb, n, e),
+                    "title": ep.get("name") or "Епизод %d" % e,
+                    "season": n,
+                    "episode": e,
+                    "overview": ep.get("overview") or "",
+                    "thumbnail": meta_mod._image(ep.get("still_path"), "w300") or None,
+                }
+                if ep.get("air_date"):
+                    v["released"] = ep["air_date"] + "T00:00:00.000Z"
+                videos.append({k: x for k, x in v.items() if x not in (None, "")})
+        return videos
+    try:
+        return memo(("tmdb_episodes", tm.lang, tmdb_id), 6 * 3600, run)
+    except Exception as e:
+        log("TMDB episodes %s: %r" % (tmdb_id, e))
+        return []
+
+
+def _season(tm, tmdb_id, number):
+    episodes = (tm._get("tv/%s/season/%d" % (tmdb_id, number), language=tm.lang) or {}).get("episodes") or []
+    if any(not ep.get("overview") for ep in episodes) and not tm.lang.startswith("en"):
+        english = (tm._get("tv/%s/season/%d" % (tmdb_id, number), language=meta_mod.FALLBACK_LANG)
+                   or {}).get("episodes") or []
+        plots = {ep.get("episode_number"): ep.get("overview") for ep in english}
+        for ep in episodes:
+            if not ep.get("overview"):
+                ep["overview"] = plots.get(ep.get("episode_number")) or ""
+    return episodes

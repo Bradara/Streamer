@@ -23,11 +23,20 @@ if KODI_ADDON not in sys.path:
 
 from resources.lib import meta  # noqa: E402
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 # Vercel lets functions write only to /tmp, and it is emptied when the instance goes away
 CACHE_DIR = os.environ.get("STREAMER_CACHE") or os.path.join(tempfile.gettempdir(), "streamer")
 LANG = "bg-BG"
 ID_PREFIX = "streamer:"
+# A film or show with an IMDb id, listed by our catalogs while a TMDB key is set. Stremio takes a
+# meta page from the first add-on that offers one for an id, which for tt... is always Cinemeta
+# (English); with its own prefix the page comes from us, in Bulgarian. Its videos keep the plain
+# tt... ids, so every add-on is still asked for streams and subtitles.
+BG_PREFIX = "stbg:"
+
+
+def plain_id(vid):
+    return vid[len(BG_PREFIX):] if vid.startswith(BG_PREFIX) else vid
 
 
 def log(msg):
