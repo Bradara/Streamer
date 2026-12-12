@@ -55,7 +55,8 @@ def torrent_stream(source, h, release, size=0, seeds=None, file_idx=None, filena
     lines.append("  ".join(stats))
     s = {
         "name": "Streamer\n%s" % (label or source),
-        "title": "\n".join(lines),
+        # only "description": stremio-core reads "title" as another name for it, and a stream with
+        # both is a duplicate field there, which throws away the whole list
         "description": "\n".join(lines),
         "infoHash": h,
         "sources": ["tracker:" + t for t in trackers] + ["dht:" + h],
@@ -339,7 +340,6 @@ def _own_streams(sid, cfg):
         if f.get("url"):  # Internet Archive: plain HTTP
             out.append({
                 "name": "Streamer\nHTTP",
-                "title": "%s\n💾 %s  ⚙ %s" % (os.path.basename(f["name"]), human_size(f.get("size")), source),
                 "description": "%s\n💾 %s  ⚙ %s" % (os.path.basename(f["name"]), human_size(f.get("size")), source),
                 "url": f["url"],
                 "behaviorHints": {"filename": os.path.basename(f["name"]), "videoSize": int(f.get("size") or 0),
