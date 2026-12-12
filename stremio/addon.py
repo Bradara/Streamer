@@ -55,18 +55,44 @@ def manifest(cfg, base):
     }
 
 
+REWRITE_TARGET = "/api/index"
+PATH_PARAM = "__path="
+
+
+def _raw_path(environ):
+    """The path Stremio asked for, still percent-encoded.
+
+    On Vercel every request is rewritten to /api/index (vercel.json) and the function sees that
+    path; the original one comes along as ?__path=/<path>. Vercel may or may not percent-encode
+    it again, and a raw '&' (subtitle extras: filename=..&videoSize=..) may look like the start of
+    another parameter, so everything after __path= is taken.
+    """
+    path = environ.get("RAW_URI") or environ.get("REQUEST_URI") or environ.get("PATH_INFO") or "/"
+    path = path.split("?", 1)[0]
+    try:
+        path = path.encode("latin-1").decode("utf-8")  # PEP 3333 hands strings over as latin-1
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    query = environ.get("QUERY_STRING") or ""
+    if path.rstrip("/").startswith(REWRITE_TARGET) or query.startswith(PATH_PARAM) \
+            or ("&" + PATH_PARAM) in query:
+        start = query.find(PATH_PARAM)
+        if start >= 0:
+            value = query[start + len(PATH_PARAM):]
+            if value[:3].lower() == "%2f" or ("/" not in value and "%2f" in value.lower()):
+                value = urllib.parse.unquote(value)  # Vercel encoded the whole path once more
+            try:
+                value = value.encode("latin-1").decode("utf-8")
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                pass
+            return "/" + value.lstrip("/")
+        return "/"
+    return path
+
+
 def _segments(environ):
-    """Path segments, percent-decoded once. PEP 3333 hands PATH_INFO over as latin-1."""
-    raw = environ.get("RAW_URI") or environ.get("REQUEST_URI")
-    if raw:
-        path = urllib.parse.unquote(raw.split("?", 1)[0])
-    else:
-        path = environ.get("PATH_INFO") or "/"
-        try:
-            path = path.encode("latin-1").decode("utf-8")
-        except (UnicodeEncodeError, UnicodeDecodeError):
-            pass
-    return [s for s in path.split("/") if s]
+    """Path segments, percent-decoded once."""
+    return [urllib.parse.unquote(s) for s in _raw_path(environ).split("/") if s]
 
 
 def _extra(text):
@@ -165,7 +191,10 @@ def app(environ, start_response):
         if status.startswith("302"):
             headers.append(("Location", "/configure"))
     except NotFound:
-        status, ctype, body, max_age = "404 Not Found", "application/json", b'{"err":"not found"}', ERROR_CACHE
+        seen = {"err": "not found", "path": _raw_path(environ)[:300], "path_info": environ.get("PATH_INFO", "")[:300],
+                "query": environ.get("QUERY_STRING", "")[:300]}
+        status, ctype, max_age = "404 Not Found", "application/json", ERROR_CACHE
+        body = json.dumps(seen).encode("utf-8")
     except Exception:
         log("%s: %s" % (environ.get("PATH_INFO"), traceback.format_exc()))
         status, ctype, body, max_age = "500 Internal Server Error", "application/json", b'{"err":"error"}', 0
