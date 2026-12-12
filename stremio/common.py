@@ -23,7 +23,7 @@ if KODI_ADDON not in sys.path:
 
 from resources.lib import meta  # noqa: E402
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 # Vercel lets functions write only to /tmp, and it is emptied when the instance goes away
 CACHE_DIR = os.environ.get("STREAMER_CACHE") or os.path.join(tempfile.gettempdir(), "streamer")
 LANG = "bg-BG"

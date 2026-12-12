@@ -64,20 +64,32 @@ CATALOGS = {
 TPB_MUSIC_CATS = ("101", "104", "199")
 AUDIO_CATALOGS = {
     "music": {
-        "name": "Музика",
+        "name": "Най-сваляна музика",
         "options": [
-            ("rutor.info – нова", "rutor", "music_new"),
-            ("rutor.info – най-сваляна", "rutor", "music_top"),
-            ("The Pirate Bay – най-сваляна", "tpb", "music"),
+            ("rutor.info", "rutor", "music_top"),
+            ("The Pirate Bay", "tpb", "music"),
             ("The Pirate Bay – за 48 часа", "tpb", "music_48h"),
-            ("Internet Archive – независима музика", "archive", "netlabels"),
-            ("Internet Archive – плочи 78 rpm", "archive", "78rpm"),
         ],
         "search": [("rutor", 2), ("tpb", TPB_MUSIC_CATS)],
     },
+    "music_new": {
+        "name": "Нова музика",
+        "options": [("rutor.info", "rutor", "music_new")],
+    },
+    "music_free": {
+        "name": "Свободна музика (Internet Archive)",
+        "options": [
+            ("Независима музика (Netlabels)", "archive", "collection:netlabels|week"),
+            ("Плочи 78 rpm", "archive", "collection:georgeblood|week"),
+        ],
+    },
     "concerts": {
         "name": "Концерти на живо",
-        "options": [("Live Music Archive", "archive", "etree")],
+        "options": [
+            ("Най-слушани тази седмица", "archive", "collection:etree|week"),
+            ("Най-слушани за всички времена", "archive", "collection:etree|all"),
+            ("Нови записи", "archive", "collection:etree|new"),
+        ],
         "search": [("archive", "collection:etree")],
     },
     "audiobooks": {
@@ -90,6 +102,13 @@ AUDIO_CATALOGS = {
         "search": [("archive", "collection:librivoxaudio"), ("tpb", ("102",))],
     },
 }
+# Internet Archive lists ranked by us: "<query>|<sort>". A few artists (Grateful Dead) fill most
+# of every popularity list, so each artist gets at most ARCHIVE_PER_ARTIST places, and recordings
+# of the same show (several tapers, the same title) appear once.
+ARCHIVE_SORTS = {"week": "week desc", "all": "downloads desc", "new": "publicdate desc"}
+ARCHIVE_FETCH = 500
+ARCHIVE_PER_ARTIST = 2
+AUDIO_PAGE = 40
 
 
 def manifest_catalogs(cfg):
@@ -104,8 +123,10 @@ def manifest_catalogs(cfg):
     for cid, spec in AUDIO_CATALOGS.items():
         options = [o[0] for o in spec["options"] if enabled(cfg, o[1])]
         if options:
-            out.append({"id": cid, "type": "series", "name": spec["name"], "extra": [
-                {"name": "search"}, {"name": "genre", "options": options}, {"name": "skip"}]})
+            extra = [{"name": "genre", "options": options}, {"name": "skip"}]
+            if spec.get("search"):
+                extra.insert(0, {"name": "search"})
+            out.append({"id": cid, "type": "series", "name": spec["name"], "extra": extra})
     return out
 
 
@@ -448,19 +469,57 @@ def audio_catalog(type_, cid, extra, cfg):
     if search:
         if skip:
             return []
-        sources = [(p, arg) for p, arg in spec["search"] if enabled(cfg, p)]
+        sources = [(p, arg) for p, arg in spec.get("search") or () if enabled(cfg, p)]
         results = parallel([(lambda p=p, arg=arg: [(p, it) for it in _audio_search(p, arg, search, cfg)])
                             for p, arg in sources], 25)
-        found = [x for r in results if r for x in r]
+        found, seen = [], set()
+        for p, it in (x for r in results if r for x in r):
+            if p == "archive":  # several recordings of one show share the title
+                if it["title"].lower() in seen:
+                    continue
+                seen.add(it["title"].lower())
+            found.append((p, it))
     else:
         _, prov_name, category = next((o for o in options if o[0] == extra.get("genre")), options[0])
         if prov_name == "tpb" and skip:
             return []
+        if "|" in category:
+            ranked = memo(("archive_ranked", category), 3600, lambda: _archive_ranked(category))
+            return [_audio_card("archive", it) for it in ranked[skip:skip + AUDIO_PAGE]]
         page = skip // (RUTOR_PAGE if prov_name == "rutor" else archive_org.PAGE_SIZE) + 1
         prov = provider(prov_name, cfg)
         items = memo(("audio", prov_name, category, page), 1800, lambda: prov.browse(category, page)[0])
         found = [(prov_name, it) for it in items]
     return [_audio_card(p, it) for p, it in found]
+
+
+def _archive_ranked(spec):
+    """'<query>|<week|all|new>' -> items, repeated shows dropped, at most ARCHIVE_PER_ARTIST each."""
+    query, sort = spec.split("|", 1)
+    params = [("q", "(%s) AND mediatype:(audio OR etree)" % query),
+              ("fl[]", "identifier"), ("fl[]", "title"), ("fl[]", "year"), ("fl[]", "date"),
+              ("fl[]", "creator"), ("fl[]", "description"),
+              ("sort[]", ARCHIVE_SORTS.get(sort, "downloads desc")),
+              ("rows", str(ARCHIVE_FETCH)), ("page", "1"), ("output", "json")]
+    docs = net.get_json(archive_org.SEARCH_URL, params, timeout=20)["response"].get("docs") or []
+    items, titles, per_artist = [], set(), {}
+    for d in docs:
+        ident = d["identifier"]
+        title = archive_org._text(d.get("title")) or ident
+        creator = archive_org._text(d.get("creator"))
+        if title.lower() in titles or per_artist.get(creator.lower(), 0) >= ARCHIVE_PER_ARTIST:
+            continue
+        titles.add(title.lower())
+        per_artist[creator.lower()] = per_artist.get(creator.lower(), 0) + 1
+        plot = archive_org._text(d.get("description"))
+        items.append({
+            "id": ident,
+            "title": title,
+            "plot": (creator + ("\n\n" + plot if plot else "")) if creator else plot,
+            "thumb": archive_org.THUMB_URL % ident,
+            "year": str(d.get("year") or d.get("date") or "")[:4],
+        })
+    return items
 
 
 def _audio_search(prov_name, arg, query, cfg):
