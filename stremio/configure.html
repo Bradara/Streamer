@@ -86,6 +86,11 @@
     <label class="field">OpenSubtitles парола <input type="password" id="os_pass" autocomplete="new-password"></label>
     <p class="hint" style="margin-top:12px">SubSource.net: регистрация, после раздел <i>API</i> в профила.</p>
     <label class="field">SubSource API ключ <input type="text" id="ss_key" autocomplete="off"></label>
+    <p class="hint" style="margin-top:12px">Субтитри от компютъра в домашната мрежа: пуснете на него
+      <code>python -m stremio.subserver</code> и въведете адреса, който показва. В списъка се появява
+      „От компютъра“; работи, докато компютърът е включен.</p>
+    <label class="field">Субтитри от компютъра
+      <input type="text" id="lan_subs" placeholder="http://192.168.1.10:7001" autocomplete="off"></label>
   </section>
 
   <section>
@@ -106,7 +111,7 @@
 const STATE = /*STATE*/null;
 const cfg = (STATE && STATE.config) || {};
 document.getElementById("version").textContent = STATE ? "версия " + STATE.version : "";
-const TEXT = ["rutor_url", "tmdb", "os_key", "os_user", "os_pass", "ss_key"];
+const TEXT = ["rutor_url", "tmdb", "os_key", "os_user", "os_pass", "ss_key", "lan_subs"];
 
 for (const name of ["providers", "subs"]) {
   for (const box of document.querySelectorAll(`input[name=${name}]`)) {

@@ -12,6 +12,7 @@ import os
 import shutil
 import tempfile
 import threading
+from urllib.parse import urlencode
 
 from . import rar
 from .catalogs import cinemeta
@@ -85,7 +86,10 @@ def search(type_, vid, extra, cfg, base_url):
     ctx = context(type_, vid, extra)
     if not ctx["titles"] and not ctx["imdb"]:
         return []
+    lan = _lan_entry(ctx, cfg)
     ids = _source_ids(cfg)
+    if not ids:
+        return lan
     with _LOCK:
         _configure(cfg)
         ranked = subtitles.search(ctx, None, ids)
@@ -112,9 +116,24 @@ def search(type_, vid, extra, cfg, base_url):
             "url": "%s/sub/%s.srt" % (base_url, token),
             "lang": "bul",
         })
-    out = out[:MAX_RESULTS]
+    out = lan + out[:MAX_RESULTS]
     log("subtitles %s: %d found, %d offered" % (vid, len(ranked), len(out)))
     return out
+
+
+def _lan_entry(ctx, cfg):
+    """'From the computer': a subtitle server in the user's home network (stremio/subserver.py)
+    picks the file when the TV asks for it. Vercel cannot reach it, so it is always offered."""
+    base = (cfg.get("lan_subs") or "").strip().rstrip("/")
+    if not base:
+        return []
+    if "://" not in base:
+        base = "http://" + base
+    query = {"imdb": ctx.get("imdb") or "", "t": "|".join(ctx.get("titles") or ()),
+             "y": ctx.get("year") or "", "s": ctx.get("season") if ctx.get("season") is not None else "",
+             "e": ctx.get("episode") if ctx.get("episode") is not None else "", "f": ctx.get("stem") or ""}
+    url = "%s/match?%s" % (base, urlencode({k: v for k, v in query.items() if v != ""}))
+    return [{"id": "streamer-lan", "url": url, "lang": "bul"}]
 
 
 def fetch(token, cfg):
