@@ -8,12 +8,13 @@ own meta page.
 """
 import os
 import re
+import urllib.parse
 
-from .common import BG_PREFIX, enabled, human_size, log, make_id, memo, parse_id, pmap, tmdb
+from .common import BG_PREFIX, enabled, human_size, log, make_id, memo, parallel, parse_id, pmap, tmdb
 from resources.lib import meta as meta_mod, net
 from resources.lib.providers import ArchiveOrg, Rutor, Tpb, Yts
 from resources.lib.providers import archive_org, rutor as rutor_mod, yts as yts_mod
-from resources.lib.providers.base import VIDEO
+from resources.lib.providers.base import AUDIO, VIDEO
 from resources.lib.subtitles.release import parse_rutor_title, season_episode, title_from_filename
 
 CINEMETA = "https://v3-cinemeta.strem.io/meta/%s/%s.json"
@@ -58,6 +59,39 @@ CATALOGS = {
 }
 
 
+# Music, concerts and audiobooks: an album is a "series" whose episodes are its tracks, so Stremio
+# plays them one after another. id -> name, genre options (title, provider, category), search sources
+TPB_MUSIC_CATS = ("101", "104", "199")
+AUDIO_CATALOGS = {
+    "music": {
+        "name": "Музика",
+        "options": [
+            ("rutor.info – нова", "rutor", "music_new"),
+            ("rutor.info – най-сваляна", "rutor", "music_top"),
+            ("The Pirate Bay – най-сваляна", "tpb", "music"),
+            ("The Pirate Bay – за 48 часа", "tpb", "music_48h"),
+            ("Internet Archive – независима музика", "archive", "netlabels"),
+            ("Internet Archive – плочи 78 rpm", "archive", "78rpm"),
+        ],
+        "search": [("rutor", 2), ("tpb", TPB_MUSIC_CATS)],
+    },
+    "concerts": {
+        "name": "Концерти на живо",
+        "options": [("Live Music Archive", "archive", "etree")],
+        "search": [("archive", "collection:etree")],
+    },
+    "audiobooks": {
+        "name": "Аудиокниги",
+        "options": [
+            ("LibriVox (на английски)", "archive", "librivox"),
+            ("The Pirate Bay", "tpb", "audiobooks"),
+            ("Старо радио", "archive", "oldtimeradio"),
+        ],
+        "search": [("archive", "collection:librivoxaudio"), ("tpb", ("102",))],
+    },
+}
+
+
 def manifest_catalogs(cfg):
     out = []
     for cid, (provider, type_, name, genres, paged) in CATALOGS.items():
@@ -67,6 +101,11 @@ def manifest_catalogs(cfg):
         if paged:
             extra.append({"name": "skip"})
         out.append({"id": cid, "type": type_, "name": name, "extra": extra})
+    for cid, spec in AUDIO_CATALOGS.items():
+        options = [o[0] for o in spec["options"] if enabled(cfg, o[1])]
+        if options:
+            out.append({"id": cid, "type": "series", "name": spec["name"], "extra": [
+                {"name": "search"}, {"name": "genre", "options": options}, {"name": "skip"}]})
     return out
 
 
@@ -85,6 +124,8 @@ def provider(name, cfg):
 # ---------------------------------------------------------------- catalog
 
 def catalog(type_, cid, extra, cfg):
+    if cid in AUDIO_CATALOGS:
+        return audio_catalog(type_, cid, extra, cfg) if type_ == "series" else []
     if cid not in CATALOGS:
         return []
     prov_name, ctype, _, genres, paged = CATALOGS[cid]
@@ -290,10 +331,36 @@ def files(prov_name, item_id, cfg):
     return memo(("files", prov_name, item_id), 3600, lambda: provider(prov_name, cfg).files(item_id))
 
 
-def video_files(det):
-    vids = [f for f in det.get("files") or [] if f.get("kind") == VIDEO
-            and not re.search(r"\bsample\b", f.get("name", ""), re.I)]
-    return vids
+def media_files(det, prov_name=None):
+    """(VIDEO, video files) when the item has any video, else (AUDIO, audio files)."""
+    found = [f for f in det.get("files") or [] if not re.search(r"\bsample\b", f.get("name", ""), re.I)]
+    vids = [f for f in found if f.get("kind") == VIDEO]
+    if vids:
+        return VIDEO, vids
+    tracks = [f for f in found if f.get("kind") == AUDIO]
+    if prov_name == "archive":
+        tracks = _archive_tracks(tracks)
+    return AUDIO, tracks
+
+
+# Internet Archive keeps every track in several formats (flac, mp3, ogg, 64kb mp3): one is enough
+ARCHIVE_AUDIO_PREFERENCE = (".mp3", ".m4a", ".ogg", ".opus", ".flac", ".m4b", ".aac", ".wav", ".wma")
+
+
+def _archive_tracks(tracks):
+    exts = {os.path.splitext(f["name"].lower())[1] for f in tracks}
+    ext = next((e for e in ARCHIVE_AUDIO_PREFERENCE if e in exts), None)
+    if ext:
+        tracks = [f for f in tracks if f["name"].lower().endswith(ext)]
+
+    def key(f):
+        return re.sub(r"_(64kb|128kb|vbr)$", "", os.path.splitext(f["name"])[0], flags=re.I).lower()
+    best = {}
+    for f in tracks:
+        k = key(f)
+        if k not in best or int(f.get("size") or 0) > int(best[k].get("size") or 0):
+            best[k] = f
+    return [f for f in tracks if best.get(key(f)) is f]
 
 
 def meta(type_, sid, cfg):
@@ -301,7 +368,9 @@ def meta(type_, sid, cfg):
         return imdb_meta(type_, sid[len(BG_PREFIX):], cfg)
     prov_name, item_id, title, _ = parse_id(sid)
     det = files(prov_name, item_id, cfg)
-    vids = video_files(det)
+    kind, vids = media_files(det, prov_name)
+    if kind == AUDIO:
+        return audio_meta(type_, sid, prov_name, item_id, title, det, vids)
     parsed = parse_rutor_title(title) if prov_name == "rutor" else {"titles": [], "year": None, "season": None}
     m = {
         "id": sid,
@@ -361,6 +430,119 @@ def series_videos(sid, vids, default_season):
             "season": s,
             "episode": e,
         })
+    return videos
+
+
+# ---------------------------------------------------------------- music, concerts, audiobooks
+
+def audio_catalog(type_, cid, extra, cfg):
+    spec = AUDIO_CATALOGS[cid]
+    options = [o for o in spec["options"] if enabled(cfg, o[1])]
+    if not options:
+        return []
+    search = (extra.get("search") or "").strip()
+    try:
+        skip = int(extra.get("skip") or 0)
+    except ValueError:
+        skip = 0
+    if search:
+        if skip:
+            return []
+        sources = [(p, arg) for p, arg in spec["search"] if enabled(cfg, p)]
+        results = parallel([(lambda p=p, arg=arg: [(p, it) for it in _audio_search(p, arg, search, cfg)])
+                            for p, arg in sources], 25)
+        found = [x for r in results if r for x in r]
+    else:
+        _, prov_name, category = next((o for o in options if o[0] == extra.get("genre")), options[0])
+        if prov_name == "tpb" and skip:
+            return []
+        page = skip // (RUTOR_PAGE if prov_name == "rutor" else archive_org.PAGE_SIZE) + 1
+        prov = provider(prov_name, cfg)
+        items = memo(("audio", prov_name, category, page), 1800, lambda: prov.browse(category, page)[0])
+        found = [(prov_name, it) for it in items]
+    return [_audio_card(p, it) for p, it in found]
+
+
+def _audio_search(prov_name, arg, query, cfg):
+    prov = provider(prov_name, cfg)
+    if prov_name == "rutor":
+        return memo(("rutor_a", query, arg), 1800, lambda: prov._search(query, AUDIO, arg, 1)[0])
+    if prov_name == "tpb":
+        items = memo(("tpb_a", query), 1800, lambda: prov.search(query, AUDIO)[0])
+        return [it for it in items if it["id"].split(":")[-1] in arg]
+    words = re.sub(r'[():"\[\]{}^~*?\\/+!-]', " ", query).split()
+    if not words:
+        return []
+    terms = " ".join(words)
+    q = "(title:(%s) OR creator:(%s)) AND %s" % (terms, terms, arg)
+    return memo(("archive_a", q), 3600, lambda: prov._query(q, AUDIO, 1)[0])
+
+
+def _audio_card(prov_name, it):
+    name = short_rutor_title(it["title"]) if prov_name == "rutor" else it["title"]
+    m = {
+        "id": make_id(prov_name, it["id"], it["title"]),
+        "type": "series",
+        "name": name,
+        "posterShape": "square",
+        "description": "%s\n%s" % (it["title"], it.get("info") or it.get("plot") or ""),
+        "releaseInfo": it.get("year") or "",
+    }
+    if it.get("thumb"):
+        m["poster"] = it["thumb"]
+    return m
+
+
+def audio_meta(type_, sid, prov_name, item_id, title, det, tracks):
+    """An album, a concert or an audiobook: its tracks are the episodes (CDs / folders the seasons)."""
+    names, info = {}, {}
+    if prov_name == "archive":
+        try:
+            data = memo(("archive_meta", item_id), 6 * 3600, lambda: net.get_json(
+                archive_org.METADATA_URL % urllib.parse.quote(item_id), timeout=15))
+            names = {f.get("name"): f.get("title") for f in data.get("files") or [] if f.get("title")}
+            info = data.get("metadata") or {}
+        except Exception as e:
+            log("archive metadata %s: %r" % (item_id, e))
+    m = {
+        "id": sid,
+        "type": type_,
+        "name": (short_rutor_title(title) if prov_name == "rutor" else title) or det.get("name") or item_id,
+        "posterShape": "square",
+        "description": title,
+    }
+    poster = det.get("thumb") or (archive_org.THUMB_URL % item_id if prov_name == "archive" else "")
+    if poster:
+        m["poster"] = m["background"] = poster
+    if info:
+        creator = archive_org._text(info.get("creator"))
+        about = archive_org._text(info.get("description"))
+        m["description"] = "\n\n".join(x for x in (creator, about[:1500]) if x) or title
+        if info.get("date"):
+            m["releaseInfo"] = str(info["date"])[:4]
+    elif det.get("plot"):
+        m["description"] = "%s\n\n%s" % (title, det["plot"])
+    m["videos"] = audio_videos(sid, tracks, names)
+    return m
+
+
+def audio_videos(sid, tracks, names=None):
+    names = names or {}
+    folders = []
+    for f in tracks:
+        folder = os.path.dirname(f["name"])
+        if folder not in folders:
+            folders.append(folder)
+    multi = len(folders) > 1
+    counters, videos = {}, []
+    for n, f in enumerate(tracks, 1):
+        season = folders.index(os.path.dirname(f["name"])) + 1 if multi else 1
+        counters[season] = counters.get(season, 0) + 1
+        base = os.path.basename(f["name"])
+        title = names.get(f["name"]) or re.sub(r"_+", " ", os.path.splitext(base)[0]).strip()
+        index = f["oindex"] if f.get("oindex") is not None else -n
+        videos.append({"id": "%s:%d" % (sid, index), "title": title, "season": season,
+                       "episode": counters[season]})
     return videos
 
 

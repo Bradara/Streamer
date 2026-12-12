@@ -18,6 +18,7 @@ from .catalogs import cinemeta
 from .common import b64d, b64e, log, memo, parse_id, parse_video_id, pmap, CACHE_DIR
 from resources.lib import subtitles
 from resources.lib.subtitles import sources
+from resources.lib.providers.base import AUDIO_EXT
 from resources.lib.subtitles.release import build_context
 
 MAX_RESULTS = 8
@@ -79,6 +80,8 @@ def context(type_, vid, extra):
 
 def search(type_, vid, extra, cfg, base_url):
     """Stremio subtitle entries, best first."""
+    if (extra.get("filename") or "").lower().endswith(AUDIO_EXT):
+        return []  # an album track
     ctx = context(type_, vid, extra)
     if not ctx["titles"] and not ctx["imdb"]:
         return []

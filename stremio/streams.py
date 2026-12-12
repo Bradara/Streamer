@@ -8,19 +8,20 @@ streamer:... (our own catalog items):     the files of that torrent / Internet A
 Stremio plays torrents itself: a stream is an info hash plus the file index (fileIdx) when the
 torrent holds more than the one video. Without fileIdx Stremio takes the largest file.
 """
+import hashlib
 import html
 import os
 import re
 import urllib.parse
 
-from .catalogs import cinemeta, files, provider, video_files
+from .catalogs import cinemeta, files, media_files, provider
 from .common import (enabled, human_size, info_hash, log, magnet_trackers, memo, parallel, parse_id,
                      parse_video_id, pmap, CACHE_DIR)
 from resources.lib import net
 from resources.lib.bencode import torrent_info
 from resources.lib.providers import Eztv, Tpb, Yts
 from resources.lib.providers import rutor as rutor_mod, tpb as tpb_mod, yts as yts_mod
-from resources.lib.providers.base import VIDEO, file_kind
+from resources.lib.providers.base import AUDIO, VIDEO, file_kind
 from resources.lib.subtitles.release import (norm_title, parse_rutor_title, resolution, season_episode,
                                              title_from_filename)
 
@@ -327,36 +328,50 @@ def _imdb_streams(type_, vid, cfg):
     return out
 
 
+NOT_WEB_READY_AUDIO = (".flac", ".wma", ".wav", ".ape")
+
+
 def _own_streams(sid, cfg):
     prov_name, item_id, title, oindex = parse_id(sid)
     det = files(prov_name, item_id, cfg)
-    vids = video_files(det)
+    kind, media = media_files(det, prov_name)
     if oindex is not None:
-        vids = [f for f in vids if f.get("oindex") == oindex] if oindex >= 0 else \
-            vids[-oindex - 1:-oindex]
+        media = [f for f in media if f.get("oindex") == oindex] if oindex >= 0 else \
+            media[-oindex - 1:-oindex]
     out = []
     source = {"rutor": "rutor", "tpb": "TPB", "archive": "Internet Archive", "yts": "YTS"}.get(prov_name, prov_name)
-    for f in vids:
+    # the same group for every file of one torrent / item: Stremio then plays the next episode
+    # (the next track of an album) by itself
+    group = "streamer-%s" % hashlib.sha1(("%s:%s" % (prov_name, item_id)).encode("utf-8")).hexdigest()[:12]
+    for f in media:
+        base = os.path.basename(f["name"])
+        ext = os.path.splitext(base)[1].lower()
         if f.get("url"):  # Internet Archive: plain HTTP
+            if kind == AUDIO:
+                label, web_ready, rank = ext.lstrip(".").upper(), ext not in NOT_WEB_READY_AUDIO, 1
+            else:  # mp4 first: Stremio plays it everywhere
+                label, web_ready, rank = "HTTP", ext in (".mp4", ".webm"), 2 if ext == ".mp4" else 1
             out.append({
-                "name": "Streamer\nHTTP",
-                "description": "%s\n💾 %s  ⚙ %s" % (os.path.basename(f["name"]), human_size(f.get("size")), source),
+                "name": "Streamer\n%s" % label,
+                "description": "%s\n💾 %s  ⚙ %s" % (base, human_size(f.get("size")), source),
                 "url": f["url"],
-                "behaviorHints": {"filename": os.path.basename(f["name"]), "videoSize": int(f.get("size") or 0),
-                                  "notWebReady": not f["name"].lower().endswith((".mp4", ".webm"))},
-                # mp4 first: Stremio plays it everywhere
-                "_seeds": 2 if f["name"].lower().endswith(".mp4") else 1,
+                "behaviorHints": {"filename": base, "videoSize": int(f.get("size") or 0),
+                                  "notWebReady": not web_ready, "bingeGroup": group},
+                "_seeds": rank,
             })
             continue
         magnet = f.get("torrent") or det.get("torrent") or ""
         h = info_hash(magnet)
         if not h:
             continue
-        out.append(torrent_stream(source, h, title or det.get("name") or f["name"], f.get("size"),
-                                  file_idx=f.get("oindex"), filename=f["name"],
-                                  trackers=magnet_trackers(magnet), file_size=f.get("size")))
-    # biggest file first for one film; series episodes are one file each anyway
-    for s in out:
-        if "infoHash" in s:
-            s["_seeds"] = s.get("behaviorHints", {}).get("videoSize") or 0
+        s = torrent_stream(source, h, title or det.get("name") or f["name"], f.get("size"),
+                           file_idx=f.get("oindex"), filename=f["name"],
+                           trackers=magnet_trackers(magnet), file_size=f.get("size"))
+        s["behaviorHints"]["bingeGroup"] = group
+        if kind == AUDIO:
+            s["name"] = "Streamer\n%s" % ext.lstrip(".").upper()
+            s["behaviorHints"]["notWebReady"] = ext in NOT_WEB_READY_AUDIO
+        # biggest file first for one film; episodes and tracks are one file each anyway
+        s["_seeds"] = int(f.get("size") or 0)
+        out.append(s)
     return out
