@@ -1,0 +1,10 @@
+# Only api/, stremio/ and the Kodi add-on's Python code are needed on Vercel
+docs/
+dist/
+tools/
+repository.bradara/
+service.subtitles.streamer/
+plugin.video.streamer/resources/skins/
+plugin.video.streamer/resources/lib/tts/
+**/__pycache__/
+*.pyc

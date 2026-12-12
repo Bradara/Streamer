@@ -1,0 +1,181 @@
+# -*- coding: utf-8 -*-
+"""The Stremio add-on as a plain WSGI app (no dependencies): Vercel runs it, and so does local.py.
+
+    /                                        -> /configure
+    [/<config>]/configure                    settings page that builds the install link
+    [/<config>]/manifest.json
+    [/<config>]/catalog/<type>/<id>[/<extra>].json
+    [/<config>]/meta/<type>/<id>.json
+    [/<config>]/stream/<type>/<id>.json
+    [/<config>]/subtitles/<type>/<id>[/<extra>].json
+    [/<config>]/sub/<token>.srt              one subtitle file, converted to UTF-8
+    /logo.png
+
+<config> is the user's settings as url-safe base64 JSON (see common.DEFAULTS): Stremio keeps it
+as part of the add-on URL, so every request carries it.
+"""
+import json
+import os
+import traceback
+import urllib.parse
+
+from . import catalogs, streams, subs
+from .common import DEFAULTS, HERE, KODI_ADDON, VERSION, log, parse_config
+
+RESOURCES = ("manifest.json", "catalog", "meta", "stream", "subtitles", "sub", "configure", "logo.png")
+# seconds Vercel's CDN (s-maxage) and Stremio (max-age) may keep an answer
+CACHE = {"manifest": 3600, "catalog": 3600, "meta": 6 * 3600, "stream": 1800, "subtitles": 6 * 3600,
+         "sub": 7 * 86400}
+ERROR_CACHE = 60
+
+
+class NotFound(Exception):
+    pass
+
+
+def manifest(cfg, base):
+    return {
+        "id": "org.bradara.streamer",
+        "version": VERSION,
+        "name": "Streamer",
+        "description": "Торенти от YTS, EZTV, The Pirate Bay, rutor.info и Internet Archive "
+                       "и български субтитри (subs.sab.bz, subsunacs.net, subsbg.com, "
+                       "OpenSubtitles, SubSource). Информация на български от TMDB.",
+        "logo": base + "/logo.png",
+        "resources": [
+            "catalog",
+            {"name": "meta", "types": ["movie", "series"], "idPrefixes": ["streamer:"]},
+            {"name": "stream", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:"]},
+            {"name": "subtitles", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:"]},
+        ],
+        "types": ["movie", "series"],
+        "idPrefixes": ["tt", "streamer:"],
+        "catalogs": catalogs.manifest_catalogs(cfg),
+        "behaviorHints": {"configurable": True, "configurationRequired": False},
+    }
+
+
+def _segments(environ):
+    """Path segments, percent-decoded once. PEP 3333 hands PATH_INFO over as latin-1."""
+    raw = environ.get("RAW_URI") or environ.get("REQUEST_URI")
+    if raw:
+        path = urllib.parse.unquote(raw.split("?", 1)[0])
+    else:
+        path = environ.get("PATH_INFO") or "/"
+        try:
+            path = path.encode("latin-1").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+    return [s for s in path.split("/") if s]
+
+
+def _extra(text):
+    text = text[:-5] if text.endswith(".json") else text
+    return dict(urllib.parse.parse_qsl(text, keep_blank_values=True))
+
+
+def _strip_json(text):
+    return text[:-5] if text.endswith(".json") else text
+
+
+def _base_url(environ):
+    proto = environ.get("HTTP_X_FORWARDED_PROTO") or environ.get("wsgi.url_scheme") or "https"
+    host = environ.get("HTTP_X_FORWARDED_HOST") or environ.get("HTTP_HOST") or "localhost"
+    return "%s://%s" % (proto.split(",")[0].strip(), host.split(",")[0].strip())
+
+
+def _json(data, kind):
+    return "200 OK", "application/json; charset=utf-8", json.dumps(data, ensure_ascii=False).encode("utf-8"), \
+        CACHE.get(kind, 0)
+
+
+def route(environ):
+    segs = _segments(environ)
+    if not segs:
+        return "302 Found", None, b"", 0
+    cfg_seg = ""
+    if segs[0] not in RESOURCES:
+        cfg_seg = segs.pop(0)
+    cfg = parse_config(cfg_seg)
+    base = _base_url(environ)
+    base_cfg = base + ("/" + cfg_seg if cfg_seg else "")
+    if not segs:
+        segs = ["configure"]
+    res = segs[0]
+
+    if res == "manifest.json":
+        return _json(manifest(cfg, base), "manifest")
+    if res == "configure":
+        return "200 OK", "text/html; charset=utf-8", configure_page(cfg, cfg_seg), 0
+    if res == "logo.png":
+        with open(os.path.join(KODI_ADDON, "resources", "icon.png"), "rb") as fh:
+            return "200 OK", "image/png", fh.read(), 7 * 86400
+    if res == "sub" and len(segs) >= 2:
+        got = subs.fetch(segs[1].rsplit(".", 1)[0], cfg)
+        if not got:
+            raise NotFound()
+        text, ext = got
+        ctype = "text/vtt" if ext == "vtt" else "application/x-subrip" if ext == "srt" else "text/plain"
+        return "200 OK", ctype + "; charset=utf-8", text.encode("utf-8"), CACHE["sub"]
+    if len(segs) < 3:
+        raise NotFound()
+    type_, rid = segs[1], _strip_json(segs[2])
+    extra = _extra("/".join(segs[3:])) if len(segs) > 3 else {}
+
+    if res == "catalog":
+        try:
+            return _json({"metas": catalogs.catalog(type_, rid, extra, cfg)}, "catalog")
+        except Exception:
+            log("catalog %s %s: %s" % (rid, extra, traceback.format_exc()))
+            return "200 OK", "application/json", b'{"metas":[]}', ERROR_CACHE
+    if res == "meta":
+        if not rid.startswith("streamer:"):
+            raise NotFound()
+        return _json({"meta": catalogs.meta(type_, rid, cfg)}, "meta")
+    if res == "stream":
+        return _json({"streams": streams.streams(type_, rid, cfg)}, "stream")
+    if res == "subtitles":
+        try:
+            return _json({"subtitles": subs.search(type_, rid, extra, cfg, base_cfg)}, "subtitles")
+        except Exception:
+            log("subtitles %s: %s" % (rid, traceback.format_exc()))
+            return "200 OK", "application/json", b'{"subtitles":[]}', ERROR_CACHE
+    raise NotFound()
+
+
+def configure_page(cfg, cfg_seg):
+    with open(os.path.join(HERE, "configure.html"), encoding="utf-8") as fh:
+        page = fh.read()
+    current = {k: cfg.get(k, v) for k, v in DEFAULTS.items()}
+    data = json.dumps({"config": current, "version": VERSION}, ensure_ascii=False).replace("</", "<\\/")
+    return page.replace("/*STATE*/null", data).encode("utf-8")
+
+
+def app(environ, start_response):
+    headers = [
+        ("Access-Control-Allow-Origin", "*"),
+        ("Access-Control-Allow-Headers", "*"),
+        ("Access-Control-Allow-Methods", "GET, OPTIONS"),
+    ]
+    if environ.get("REQUEST_METHOD") == "OPTIONS":
+        start_response("204 No Content", headers)
+        return [b""]
+    try:
+        status, ctype, body, max_age = route(environ)
+        if status.startswith("302"):
+            headers.append(("Location", "/configure"))
+    except NotFound:
+        status, ctype, body, max_age = "404 Not Found", "application/json", b'{"err":"not found"}', ERROR_CACHE
+    except Exception:
+        log("%s: %s" % (environ.get("PATH_INFO"), traceback.format_exc()))
+        status, ctype, body, max_age = "500 Internal Server Error", "application/json", b'{"err":"error"}', 0
+    if ctype:
+        headers.append(("Content-Type", ctype))
+    if max_age:
+        headers.append(("Cache-Control", "public, max-age=%d, s-maxage=%d, stale-while-revalidate=%d"
+                        % (max_age, max_age, max_age * 4)))
+    else:
+        headers.append(("Cache-Control", "no-store"))
+    headers.append(("Content-Length", str(len(body))))
+    start_response(status, headers)
+    return [body]

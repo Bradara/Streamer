@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streamer за Stremio</title>
+<link rel="icon" href="/logo.png">
+<style>
+  :root { color-scheme: dark; --bg: #14121c; --card: #1e1b29; --line: #332e44; --text: #ece9f5;
+          --muted: #a19bb5; --accent: #8a5cf6; --accent2: #6d43d9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  header img { width: 56px; height: 56px; border-radius: 12px; }
+  h1 { font-size: 26px; margin: 0; }
+  .version { color: var(--muted); font-size: 14px; }
+  p.lead { color: var(--muted); margin: 4px 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+            padding: 18px 20px; margin-bottom: 16px; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .hint a { color: #b9a2ff; }
+  label.check { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; }
+  label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  label.check small { color: var(--muted); }
+  label.field { display: block; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  input[type=text], input[type=password] { width: 100%; margin-top: 4px; padding: 10px 12px;
+            background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+            font: inherit; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; padding: 12px 18px;
+         border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+         font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); }
+  .btn.primary:hover { background: var(--accent2); }
+  .btn:hover { border-color: var(--accent); }
+  #link { width: 100%; margin-top: 12px; padding: 10px 12px; font: 13px ui-monospace, Consolas, monospace;
+          background: var(--bg); color: var(--muted); border: 1px solid var(--line); border-radius: 8px;
+          word-break: break-all; }
+  .warn { color: #f3c969; font-size: 14px; margin-top: 10px; }
+  #copied { color: #7ddc9a; font-size: 14px; min-height: 20px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/logo.png" alt="">
+    <div><h1>Streamer за Stremio</h1><div class="version" id="version"></div></div>
+  </header>
+  <p class="lead">Торенти от няколко сайта и български субтитри за всеки филм и сериал в Stremio.</p>
+
+  <section>
+    <h2>Доставчици</h2>
+    <p class="hint">YTS, The Pirate Bay, rutor.info и Internet Archive добавят свои редове на началния екран.
+      Всички търсят торенти и за филмите и сериалите, които отворите в Stremio.</p>
+    <label class="check"><input type="checkbox" name="providers" value="yts"> YTS <small>филми</small></label>
+    <label class="check"><input type="checkbox" name="providers" value="eztv"> EZTV <small>епизоди на сериали</small></label>
+    <label class="check"><input type="checkbox" name="providers" value="tpb"> The Pirate Bay <small>филми и сериали</small></label>
+    <label class="check"><input type="checkbox" name="providers" value="rutor"> rutor.info <small>филми и сериали, руски торенти</small></label>
+    <label class="check"><input type="checkbox" name="providers" value="archive"> Internet Archive <small>свободни стари филми</small></label>
+    <label class="field">Огледало на rutor.info (по желание)
+      <input type="text" id="rutor_url" placeholder="http://rutor.info"></label>
+  </section>
+
+  <section>
+    <h2>Информация на български (TMDB)</h2>
+    <p class="hint">Български заглавия, резюмета и постери. Ключът е безплатен:
+      <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org → Settings → API</a>.
+      Става и API Key (v3), и API Read Access Token (v4).</p>
+    <label class="field">TMDB ключ <input type="text" id="tmdb" autocomplete="off"></label>
+  </section>
+
+  <section>
+    <h2>Български субтитри</h2>
+    <label class="check"><input type="checkbox" name="subs" value="sab"> subs.sab.bz <small>само ZIP архиви, RAR още не се поддържа</small></label>
+    <label class="check"><input type="checkbox" name="subs" value="unacs"> subsunacs.net</label>
+    <label class="check"><input type="checkbox" name="subs" value="subsbg"> subsbg.com</label>
+    <p class="hint" style="margin-top:12px">OpenSubtitles.com: регистрация, после <i>Profile → API consumers</i>.
+      Намира и субтитри точно за пуснатия файл (по хеш).</p>
+    <label class="field">OpenSubtitles API ключ <input type="text" id="os_key" autocomplete="off"></label>
+    <label class="field">OpenSubtitles потребител <input type="text" id="os_user" autocomplete="off"></label>
+    <label class="field">OpenSubtitles парола <input type="password" id="os_pass" autocomplete="new-password"></label>
+    <p class="hint" style="margin-top:12px">SubSource.net: регистрация, после раздел <i>API</i> в профила.</p>
+    <label class="field">SubSource API ключ <input type="text" id="ss_key" autocomplete="off"></label>
+  </section>
+
+  <section>
+    <h2>Инсталиране</h2>
+    <p class="hint">Инсталирайте от телефона или компютъра с акаунта, с който сте влезли в Stremio
+      на телевизора. Добавката се появява сама и там.</p>
+    <div class="actions">
+      <a class="btn primary" id="install" href="#">Инсталирай в Stremio</a>
+      <a class="btn" id="web" href="#" target="_blank" rel="noopener">Отвори в Stremio Web</a>
+      <button class="btn" id="copy" type="button">Копирай линка</button>
+    </div>
+    <div id="link"></div>
+    <div id="copied"></div>
+    <p class="warn">Линкът съдържа ключовете и паролата ви. Не го споделяйте.</p>
+  </section>
+</main>
+<script>
+const STATE = /*STATE*/null;
+const cfg = (STATE && STATE.config) || {};
+document.getElementById("version").textContent = STATE ? "версия " + STATE.version : "";
+const TEXT = ["rutor_url", "tmdb", "os_key", "os_user", "os_pass", "ss_key"];
+
+for (const name of ["providers", "subs"]) {
+  for (const box of document.querySelectorAll(`input[name=${name}]`)) {
+    box.checked = (cfg[name] || []).includes(box.value);
+    box.addEventListener("change", update);
+  }
+}
+for (const id of TEXT) {
+  const el = document.getElementById(id);
+  el.value = cfg[id] || "";
+  el.addEventListener("input", update);
+}
+
+function b64url(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function current() {
+  const out = {};
+  for (const name of ["providers", "subs"]) {
+    out[name] = [...document.querySelectorAll(`input[name=${name}]:checked`)].map(b => b.value);
+  }
+  for (const id of TEXT) out[id] = document.getElementById(id).value.trim();
+  out.os_pass = document.getElementById("os_pass").value;  // a password may end in a space
+  return out;
+}
+
+function update() {
+  const url = `${location.origin}/${b64url(JSON.stringify(current()))}/manifest.json`;
+  document.getElementById("link").textContent = url;
+  document.getElementById("install").href = url.replace(/^https?:/, "stremio:");
+  document.getElementById("web").href = "https://web.stremio.com/#/addons?addon=" + encodeURIComponent(url);
+  document.getElementById("copied").textContent = "";
+}
+
+document.getElementById("copy").addEventListener("click", async () => {
+  const url = document.getElementById("link").textContent;
+  try {
+    await navigator.clipboard.writeText(url);
+    document.getElementById("copied").textContent = "Копирано. В Stremio: Добавки → поставете линка в полето за търсене.";
+  } catch (e) {
+    document.getElementById("copied").textContent = "Не можах да копирам. Маркирайте линка отгоре и го копирайте ръчно.";
+  }
+});
+update();
+</script>
+</body>
+</html>

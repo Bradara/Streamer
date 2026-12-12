@@ -99,9 +99,21 @@ EZTV няма търсене по име, затова сериалите се �
 
 Размерът на шрифта, темата (тъмна, сепия, светла), символите на ред, редовете на страница и гласът се настройват от настройките на разширението. Ако текстът излиза извън екрана, намалете „символи на ред“ или „редове на страница“.
 
+## Stremio
+
+Освен като Kodi разширение, Streamer работи и като добавка за [Stremio](https://www.stremio.com/). Кодът на доставчиците, субтитрите и TMDB е общ. Добавката е малък уеб сървър (`stremio/`, `api/`), който се хоства безплатно във Vercel и се обновява сам при всеки `git push`.
+
+- **Потоци за всеки филм и сериал в Stremio**: торенти от YTS, The Pirate Bay и rutor.info (филми) и от EZTV, The Pirate Bay и rutor.info (епизоди, включително от сезонни пакети). Stremio сам пуска торентите, не е нужен Elementum.
+- **Редове на началния екран** с търсене: YTS, The Pirate Bay (филми и сериали), rutor.info (филми и сериали), Internet Archive.
+- **Български субтитри** от същите сайтове и със същото подбиране като в Kodi, включително RAR архивите.
+- **Информация на български** от TMDB, ако въведете ключ.
+- Книгите остават само в Kodi.
+
+Инсталиране и хостинг: [stremio/README.md](stremio/README.md).
+
 ## Лицензи
 
-Кодът е под MIT, с изключение на `resources/lib/tts/edge_drm.py`. Той е взет от [edge-tts](https://github.com/rany2/edge-tts) и е под LGPL-3.0 (текстовете на лицензите са в същата папка).
+Кодът е под MIT, с изключение на `resources/lib/tts/edge_drm.py`. Той е взет от [edge-tts](https://github.com/rany2/edge-tts) и е под LGPL-3.0 (текстовете на лицензите са в същата папка). `stremio/bin/7zzs` е 7-Zip за Linux (7-zip.org, GNU LGPL с ограничението на unRAR) и отваря RAR архивите със субтитри във Vercel. Лицензът му е в `stremio/bin/7zzs-License.txt`.
 
 ## Структура
 
@@ -121,6 +133,8 @@ plugin.video.streamer/
   resources/lib/service.py         # фонова услуга, която зарежда субтитрите при пускане
   resources/skins/Default/1080i/   # XML на прозорците
 service.subtitles.streamer/        # бутонът „Субтитри“ в плейъра; ползва търсенето от Streamer
+stremio/                           # добавката за Stremio (WSGI сървър, ползва resources/lib)
+api/index.py, vercel.json          # входна точка и настройки за Vercel
 tools/build.py                     # пакетиране в zip
 tools/bgmtts_server.py             # BGMTTS гласът на компютъра по HTTP за четеца (порт 5180)
 ```
