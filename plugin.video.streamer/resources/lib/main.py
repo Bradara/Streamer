@@ -177,6 +177,7 @@ def root():
         title = kodi.ADDON_NAME
     if kodi.setting_bool("tv_enabled", True):
         add_dir("[B]Телевизия на живо[/B]", url_for(action="tv", p=""))
+        add_dir("[B]Радио[/B]", url_for(action="tv", source="radio", p=""))
     add_dir("[B]Моите книги[/B]", url_for(action="library", p=""))
     if xbmc.Player().isPlayingVideo():
         add_dir("[B]Български субтитри за текущото видео[/B]", url_for(action="subs", p=""), folder=False)
@@ -471,7 +472,8 @@ TV_FLAT_MAX = 60  # a longer playlist is shown by groups
 
 
 def tv_menu(source="", group=""):
-    """source "": the free channels, after a folder for the user's playlist if there is one."""
+    """source "": the free channels, after a folder for the user's playlist if there is one;
+    "m3u": that playlist; "radio": the radio stations."""
     from . import tv
     title = "Телевизия на живо"
     if source == "m3u":
@@ -487,6 +489,9 @@ def tv_menu(source="", group=""):
             channels = []
         elif not channels:
             kodi.notify("Няма канали в M3U списъка")
+    elif source == "radio":
+        title = "Радио"
+        channels = tv.RADIO
     else:
         if kodi.setting("tv_m3u").strip():
             add_dir("[B]Моят списък (M3U)[/B]", url_for(action="tv", source="m3u"))
@@ -494,17 +499,18 @@ def tv_menu(source="", group=""):
     for c in channels:
         add_dir("%s  [COLOR grey]%s[/COLOR]" % (c["name"], c["group"]) if not group else c["name"],
                 url_for(action="tvplay", url=c["url"], name=c["name"], logo=c["logo"],
-                        headers=urllib.parse.urlencode(c["headers"])),
-                thumb=c["logo"] or None, folder=False, playable=True)
+                        radio="1" if source == "radio" else "", headers=urllib.parse.urlencode(c["headers"])),
+                thumb=c["logo"] or None, folder=False, playable=True,
+                info_type="music" if source == "radio" else "video")
     xbmcplugin.setPluginCategory(HANDLE, title)
-    end("videos")
+    end("songs" if source == "radio" else "videos")
 
 
-def tv_play(url, name, logo, headers):
+def tv_play(url, name, logo, headers, radio=False):
     from . import subs_kodi
     subs_kodi.forget()  # no subtitle search for live TV
     li = xbmcgui.ListItem(name, path=url + ("|" + headers if headers else ""))
-    li.getVideoInfoTag().setTitle(name)
+    (li.getMusicInfoTag() if radio else li.getVideoInfoTag()).setTitle(name)
     if logo:
         li.setArt({"thumb": logo, "icon": logo})
     if urllib.parse.urlsplit(url).path.lower().endswith(".m3u8"):
@@ -784,7 +790,8 @@ def run():
         elif action == "tv":
             tv_menu(params.get("source", ""), params.get("group", ""))
         elif action == "tvplay":
-            tv_play(params["url"], params.get("name", ""), params.get("logo", ""), params.get("headers", ""))
+            tv_play(params["url"], params.get("name", ""), params.get("logo", ""), params.get("headers", ""),
+                    params.get("radio") == "1")
         elif action == "subs":
             from . import subs_kodi
             subs_kodi.choose()

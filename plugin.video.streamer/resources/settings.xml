@@ -29,7 +29,7 @@
         <setting id="rulit_url" type="text" label="Адрес (огледало)" default="https://www.rulit.me" visible="eq(-1,true)"/>
     </category>
     <category label="Телевизия">
-        <setting id="tv_enabled" type="bool" label="Телевизия на живо в началното меню" default="true"/>
+        <setting id="tv_enabled" type="bool" label="Телевизия и радио в началното меню" default="true"/>
         <setting id="tv_m3u" type="text" label="Мой списък с канали (адрес на M3U)" default=""/>
     </category>
     <category label="Информация (TMDB)">

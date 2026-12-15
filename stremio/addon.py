@@ -38,7 +38,7 @@ def manifest(cfg, base):
         "id": "org.bradara.streamer",
         "version": VERSION,
         "name": "Streamer",
-        "description": "Филми, сериали, музика, концерти, аудиокниги и телевизия на живо: торенти от The Pirate Bay, "
+        "description": "Филми, сериали, музика, концерти, аудиокниги, телевизия и радио на живо: торенти от The Pirate Bay, "
                        "YTS, EZTV, rutor.info и Internet Archive и български субтитри (subs.sab.bz, subsunacs.net, subsbg.com, "
                        "OpenSubtitles, SubSource). Информация на български от TMDB.",
         "logo": base + "/logo.png",

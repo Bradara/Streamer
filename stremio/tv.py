@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Live TV in Stremio: the free Bulgarian channels and the user's own M3U playlist (resources/lib/tv.py).
+"""Live TV and radio in Stremio: the free channels and the user's own M3U playlist (resources/lib/tv.py).
 
 A channel is streamer:tv:<channel id>:<name>, type "tv". Channels of the playlist are identified by
 name, so a name that repeats in it is one card with several streams.
@@ -9,6 +9,7 @@ from resources.lib import tv
 
 PREFIX = "streamer:tv:"
 PAGE = 100
+FREE = {"tv_free": tv.CHANNELS, "radio_free": tv.RADIO}
 
 
 def _playlist(cfg):
@@ -20,7 +21,9 @@ def manifest_catalogs(cfg):
     if not enabled(cfg, "tv"):
         return []
     out = [{"id": "tv_free", "type": "tv", "name": "Телевизия на живо",
-            "extra": [{"name": "search"}, {"name": "genre", "options": tv.groups(tv.CHANNELS)}]}]
+            "extra": [{"name": "search"}, {"name": "genre", "options": tv.groups(tv.CHANNELS)}]},
+           {"id": "radio_free", "type": "tv", "name": "Радио",
+            "extra": [{"name": "search"}, {"name": "genre", "options": tv.groups(tv.RADIO)}]}]
     if (cfg.get("tv_m3u") or "").strip():
         out.append({"id": "tv_m3u", "type": "tv", "name": "Моите канали",
                     "extra": [{"name": "search"}, {"name": "skip"}]})
@@ -36,9 +39,9 @@ def _card(c):
 
 
 def catalog(cid, extra, cfg):
-    if not enabled(cfg, "tv") or cid not in ("tv_free", "tv_m3u"):
+    if not enabled(cfg, "tv") or cid not in FREE and cid != "tv_m3u":
         return []
-    channels = tv.CHANNELS if cid == "tv_free" else _playlist(cfg)
+    channels = FREE[cid] if cid in FREE else _playlist(cfg)
     search = (extra.get("search") or "").strip().lower()
     if search:
         channels = [c for c in channels if search in c["name"].lower()]
@@ -54,7 +57,7 @@ def catalog(cid, extra, cfg):
 
 def _find(sid, cfg):
     wanted = parse_id(sid)[1]
-    return [c for c in tv.CHANNELS if c["id"] == wanted] or \
+    return [c for c in tv.CHANNELS + tv.RADIO if c["id"] == wanted] or \
         [c for c in _playlist(cfg) if c["id"] == wanted]
 
 
