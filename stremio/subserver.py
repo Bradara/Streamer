@@ -185,8 +185,10 @@ def make_app(folder):
                 ("Content-Disposition", 'inline; filename="subtitle.%s"' % ext),
                 ("Cache-Control", "no-cache")])
             return [text.encode("utf-8")]
-        if path.rstrip("/") in ("/m3u", "/m3u.m3u"):
-            lists = playlists(folder)
+        if re.match(r"(?i)/m3u(/|$)", path):
+            # /m3u: all the files; /m3u/<file name>: one of them
+            wanted = os.path.splitext(path.encode("latin-1").decode("utf-8", "replace")[5:])[0].lower()
+            lists = [x for x in playlists(folder) if not wanted or x[0].lower() == wanted]
             sys.stderr.write("m3u: %s\n" % ", ".join("%s (%d)" % (n, len(c)) for n, c in lists))
             start_response("200 OK", cors + [("Content-Type", "audio/x-mpegurl; charset=utf-8"),
                                              ("Cache-Control", "no-cache")])

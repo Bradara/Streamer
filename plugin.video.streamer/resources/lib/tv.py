@@ -179,8 +179,10 @@ def parse_m3u(text):
             continue
         if line.upper().startswith("#EXTINF"):
             attrs = {k.lower(): v for k, v in ATTR.findall(line)}
-            # the name follows the first comma outside the quoted attributes
-            name = re.sub(r'"[^"]*"', "", line).partition(",")[2].strip() or attrs.get("tvg-name", "")
+            # the name follows the comma after the last attribute; looking for the last '",' also
+            # copes with lists whose attributes were cut in the middle by a careless converter
+            name = line.rpartition('",')[2] if '",' in line else line.partition(",")[2]
+            name = name.strip() or attrs.get("tvg-name", "")
             headers = {HEADER_NAMES[k]: v for k, v in attrs.items() if k in HEADER_NAMES and v}
             group = attrs.get("group-title", "")
         elif line.upper().startswith("#EXTGRP:"):

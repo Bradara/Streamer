@@ -53,7 +53,12 @@ python -m stremio.subserver D:\Subs 7002    # друга папка и порт
 
 Нужно е:
 - компютърът да е включен и в същата мрежа;
-- Windows Firewall да разреши порта (пита при първото пускане; изберете „Частна мрежа“);
+- Windows Firewall да разреши порта (пита при първото пускане; изберете „Частна мрежа“). Ако телевизорът не се свързва, а на компютъра адресът се отваря, изпълнете в PowerShell като администратор:
+
+  ```powershell
+  New-NetFirewallRule -DisplayName "Streamer subserver" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 7001 -Profile Private -RemoteAddress LocalSubnet
+  ```
+
 - постоянен адрес на компютъра (DHCP резервация в рутера).
 
 ### Пускане с Windows
