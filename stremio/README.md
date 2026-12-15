@@ -75,7 +75,8 @@ api/index.py         входна точка за Vercel (всички адре�
 stremio/addon.py     WSGI приложението: адреси, manifest, кеширане
 stremio/catalogs.py  каталози, страници на заглавия, TMDB и Cinemeta
 stremio/streams.py   торенти за IMDb номер и за нашите заглавия
-stremio/tv.py        телевизия на живо
+stremio/tv.py        телевизия и радио на живо
+stremio/youtube.py   YouTube канали на телевизии
 stremio/subs.py      субтитри: търсене и сваляне по поискване
 stremio/rar.py       RAR архиви през 7-Zip
 stremio/configure.html  страницата с настройките

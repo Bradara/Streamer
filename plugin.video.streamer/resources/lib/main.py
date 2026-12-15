@@ -177,6 +177,7 @@ def root():
         title = kodi.ADDON_NAME
     if kodi.setting_bool("tv_enabled", True):
         add_dir("[B]Телевизия на живо[/B]", url_for(action="tv", p=""))
+        add_dir("[B]YouTube канали[/B]", url_for(action="yt", p=""))
         add_dir("[B]Радио[/B]", url_for(action="tv", source="radio", p=""))
     add_dir("[B]Моите книги[/B]", url_for(action="library", p=""))
     if xbmc.Player().isPlayingVideo():
@@ -519,6 +520,49 @@ def tv_play(url, name, logo, headers, radio=False):
     xbmcplugin.setResolvedUrl(HANDLE, True, li)
 
 
+YOUTUBE_ADDON = "plugin.video.youtube"
+
+
+def yt_menu(channel=""):
+    """The YouTube channels, or one channel: its live broadcast and newest videos."""
+    import threading
+    from . import youtube
+    if not kodi.has_addon(YOUTUBE_ADDON):
+        add_dir("[B]Нужна е добавката YouTube: инсталирай[/B]", url_for(action="yt_install"), folder=False)
+    if not channel:
+        for c in youtube.CHANNELS:
+            add_dir("%s  [COLOR grey]%s[/COLOR]" % (c["name"], c["group"]), url_for(action="yt", channel=c["id"]),
+                    thumb=c["logo"])
+        xbmcplugin.setPluginCategory(HANDLE, "YouTube канали")
+        end("videos")
+        return
+    c = youtube.BY_ID[channel]
+    found = {}
+
+    def run(name, fn):
+        try:
+            found[name] = fn(channel)
+        except Exception as e:
+            kodi.log("youtube %s of %s failed: %r" % (name, channel, e), error=True)
+
+    threads = [threading.Thread(target=run, args=a) for a in (("live", youtube.live_video), ("new", youtube.latest))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    play_url = "plugin://%s/play/?video_id=%%s" % YOUTUBE_ADDON
+    live = found.get("live")
+    if live:
+        add_dir("[B]▶ На живо: %s[/B]" % c["name"], play_url % live, thumb=c["logo"], folder=False, playable=True)
+    for v in found.get("new") or []:
+        if v["id"] != live:
+            add_dir("%s  [COLOR grey]%s[/COLOR]" % (v["title"], v["published"][:10]), play_url % v["id"],
+                    thumb=v["thumb"], plot=v["plot"], folder=False, playable=True)
+    add_dir("[B]Всички видеа >>[/B]", "plugin://%s/channel/%s/" % (YOUTUBE_ADDON, channel), thumb=c["logo"])
+    xbmcplugin.setPluginCategory(HANDLE, c["name"])
+    end("videos", cache=False)
+
+
 def _safe(name):
     return re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "book"
 
@@ -792,6 +836,10 @@ def run():
         elif action == "tvplay":
             tv_play(params["url"], params.get("name", ""), params.get("logo", ""), params.get("headers", ""),
                     params.get("radio") == "1")
+        elif action == "yt":
+            yt_menu(params.get("channel", ""))
+        elif action == "yt_install":
+            xbmc.executebuiltin("InstallAddon(%s)" % YOUTUBE_ADDON)
         elif action == "subs":
             from . import subs_kodi
             subs_kodi.choose()
@@ -815,5 +863,5 @@ def run():
         import traceback
         kodi.log(traceback.format_exc(), error=True)
         kodi.notify("Грешка: %s" % e)
-        if action in ("root", "provider", "browse", "results", "item", "library", "search_menu", "tv"):
+        if action in ("root", "provider", "browse", "results", "item", "library", "search_menu", "tv", "yt"):
             xbmcplugin.endOfDirectory(HANDLE, succeeded=False)

@@ -19,12 +19,12 @@ import os
 import traceback
 import urllib.parse
 
-from . import catalogs, streams, subs, tv
+from . import catalogs, streams, subs, tv, youtube
 from .common import BG_PREFIX, DEFAULTS, HERE, KODI_ADDON, VERSION, log, parse_config, plain_id
 
 RESOURCES = ("manifest.json", "catalog", "meta", "stream", "subtitles", "sub", "configure", "logo.png")
 # seconds Vercel's CDN (s-maxage) and Stremio (max-age) may keep an answer
-CACHE = {"manifest": 3600, "catalog": 3600, "meta": 6 * 3600, "stream": 1800, "subtitles": 6 * 3600,
+CACHE = {"manifest": 3600, "catalog": 3600, "meta": 6 * 3600, "live": 300, "stream": 1800, "subtitles": 6 * 3600,
          "sub": 7 * 86400}
 ERROR_CACHE = 60
 
@@ -44,13 +44,14 @@ def manifest(cfg, base):
         "logo": base + "/logo.png",
         "resources": [
             "catalog",
-            {"name": "meta", "types": ["movie", "series", "tv"], "idPrefixes": ["streamer:", BG_PREFIX]},
-            {"name": "stream", "types": ["movie", "series", "tv"], "idPrefixes": ["tt", "streamer:", BG_PREFIX]},
+            {"name": "meta", "types": ["movie", "series", "tv", "channel"], "idPrefixes": ["streamer:", BG_PREFIX]},
+            {"name": "stream", "types": ["movie", "series", "tv", "channel"], "idPrefixes": ["tt", "streamer:", BG_PREFIX]},
             {"name": "subtitles", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:", BG_PREFIX]},
         ],
-        "types": ["movie", "series", "tv"],
+        "types": ["movie", "series", "tv", "channel"],
         "idPrefixes": ["tt", "streamer:", BG_PREFIX],
-        "catalogs": catalogs.manifest_catalogs(cfg) + tv.manifest_catalogs(cfg),
+        "catalogs": catalogs.manifest_catalogs(cfg) + tv.manifest_catalogs(cfg)
+        + youtube.manifest_catalogs(cfg),
         "behaviorHints": {"configurable": True, "configurationRequired": False},
     }
 
@@ -150,7 +151,12 @@ def route(environ):
 
     if res == "catalog":
         try:
-            metas = tv.catalog(rid, extra, cfg) if type_ == "tv" else catalogs.catalog(type_, rid, extra, cfg)
+            if type_ == "tv":
+                metas = tv.catalog(rid, extra, cfg)
+            elif type_ == "channel":
+                metas = youtube.catalog(rid, extra, cfg)
+            else:
+                metas = catalogs.catalog(type_, rid, extra, cfg)
             return _json({"metas": metas}, "catalog")
         except Exception:
             log("catalog %s %s: %s" % (rid, extra, traceback.format_exc()))
@@ -160,10 +166,17 @@ def route(environ):
             raise NotFound()
         if rid.startswith(tv.PREFIX):
             return _json({"meta": tv.meta(rid, cfg)}, "meta")
+        if rid.startswith(youtube.PREFIX):
+            page = youtube.meta(rid)
+            if not page:
+                raise NotFound()
+            return _json({"meta": page}, "live")
         return _json({"meta": catalogs.meta(type_, rid, cfg)}, "meta")
     if res == "stream":
         if rid.startswith(tv.PREFIX):
             return _json({"streams": tv.streams(rid, cfg)}, "stream")
+        if rid.startswith(youtube.PREFIX):
+            return _json({"streams": youtube.streams(rid)}, "live")
         return _json({"streams": streams.streams(type_, plain_id(rid), cfg)}, "stream")
     if res == "subtitles":
         try:
