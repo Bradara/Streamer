@@ -19,7 +19,7 @@ import os
 import traceback
 import urllib.parse
 
-from . import catalogs, streams, subs
+from . import catalogs, streams, subs, tv
 from .common import BG_PREFIX, DEFAULTS, HERE, KODI_ADDON, VERSION, log, parse_config, plain_id
 
 RESOURCES = ("manifest.json", "catalog", "meta", "stream", "subtitles", "sub", "configure", "logo.png")
@@ -38,19 +38,19 @@ def manifest(cfg, base):
         "id": "org.bradara.streamer",
         "version": VERSION,
         "name": "Streamer",
-        "description": "Филми, сериали, музика, концерти и аудиокниги: торенти от YTS, EZTV, "
-                       "The Pirate Bay, rutor.info и Internet Archive и български субтитри (subs.sab.bz, subsunacs.net, subsbg.com, "
+        "description": "Филми, сериали, музика, концерти, аудиокниги и телевизия на живо: торенти от The Pirate Bay, "
+                       "YTS, EZTV, rutor.info и Internet Archive и български субтитри (subs.sab.bz, subsunacs.net, subsbg.com, "
                        "OpenSubtitles, SubSource). Информация на български от TMDB.",
         "logo": base + "/logo.png",
         "resources": [
             "catalog",
-            {"name": "meta", "types": ["movie", "series"], "idPrefixes": ["streamer:", BG_PREFIX]},
-            {"name": "stream", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:", BG_PREFIX]},
+            {"name": "meta", "types": ["movie", "series", "tv"], "idPrefixes": ["streamer:", BG_PREFIX]},
+            {"name": "stream", "types": ["movie", "series", "tv"], "idPrefixes": ["tt", "streamer:", BG_PREFIX]},
             {"name": "subtitles", "types": ["movie", "series"], "idPrefixes": ["tt", "streamer:", BG_PREFIX]},
         ],
-        "types": ["movie", "series"],
+        "types": ["movie", "series", "tv"],
         "idPrefixes": ["tt", "streamer:", BG_PREFIX],
-        "catalogs": catalogs.manifest_catalogs(cfg),
+        "catalogs": catalogs.manifest_catalogs(cfg) + tv.manifest_catalogs(cfg),
         "behaviorHints": {"configurable": True, "configurationRequired": False},
     }
 
@@ -150,15 +150,20 @@ def route(environ):
 
     if res == "catalog":
         try:
-            return _json({"metas": catalogs.catalog(type_, rid, extra, cfg)}, "catalog")
+            metas = tv.catalog(rid, extra, cfg) if type_ == "tv" else catalogs.catalog(type_, rid, extra, cfg)
+            return _json({"metas": metas}, "catalog")
         except Exception:
             log("catalog %s %s: %s" % (rid, extra, traceback.format_exc()))
             return "200 OK", "application/json", b'{"metas":[]}', ERROR_CACHE
     if res == "meta":
         if not rid.startswith(("streamer:", BG_PREFIX)):
             raise NotFound()
+        if rid.startswith(tv.PREFIX):
+            return _json({"meta": tv.meta(rid, cfg)}, "meta")
         return _json({"meta": catalogs.meta(type_, rid, cfg)}, "meta")
     if res == "stream":
+        if rid.startswith(tv.PREFIX):
+            return _json({"streams": tv.streams(rid, cfg)}, "stream")
         return _json({"streams": streams.streams(type_, plain_id(rid), cfg)}, "stream")
     if res == "subtitles":
         try:

@@ -23,7 +23,7 @@ if KODI_ADDON not in sys.path:
 
 from resources.lib import meta  # noqa: E402
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 # Vercel lets functions write only to /tmp, and it is emptied when the instance goes away
 CACHE_DIR = os.environ.get("STREAMER_CACHE") or os.path.join(tempfile.gettempdir(), "streamer")
 LANG = "bg-BG"
@@ -58,7 +58,7 @@ def b64d(text):
 
 # ---------------------------------------------------------------- user config (in the add-on URL)
 
-PROVIDERS = ("yts", "eztv", "tpb", "rutor", "archive")
+PROVIDERS = ("tpb", "yts", "eztv", "rutor", "archive", "tv")
 SUB_SOURCES = ("sab", "unacs", "subsbg")
 DEFAULTS = {
     "providers": list(PROVIDERS),
@@ -68,6 +68,7 @@ DEFAULTS = {
     "ss_key": "",
     "rutor_url": "",
     "lan_subs": "",
+    "tv_m3u": "",
 }
 
 

@@ -54,16 +54,25 @@
 
   <section>
     <h2>Доставчици</h2>
-    <p class="hint">YTS, The Pirate Bay, rutor.info и Internet Archive добавят свои редове на началния екран,
+    <p class="hint">The Pirate Bay, YTS, rutor.info и Internet Archive добавят свои редове на началния екран,
       включително <b>Музика</b>, <b>Концерти на живо</b> и <b>Аудиокниги</b>. Всички търсят торенти и за филмите
       и сериалите, които отворите в Stremio.</p>
+    <label class="check"><input type="checkbox" name="providers" value="tpb"> The Pirate Bay <small>филми и сериали</small></label>
     <label class="check"><input type="checkbox" name="providers" value="yts"> YTS <small>филми</small></label>
     <label class="check"><input type="checkbox" name="providers" value="eztv"> EZTV <small>епизоди на сериали</small></label>
-    <label class="check"><input type="checkbox" name="providers" value="tpb"> The Pirate Bay <small>филми и сериали</small></label>
     <label class="check"><input type="checkbox" name="providers" value="rutor"> rutor.info <small>филми и сериали, руски торенти</small></label>
     <label class="check"><input type="checkbox" name="providers" value="archive"> Internet Archive <small>свободни стари филми</small></label>
     <label class="field">Огледало на rutor.info (по желание)
       <input type="text" id="rutor_url" placeholder="http://rutor.info"></label>
+  </section>
+
+  <section>
+    <h2>Телевизия на живо</h2>
+    <p class="hint">Безплатни български канали. По желание добавете и свой M3U списък, например от вашия
+      телевизионен доставчик: каналите от него са в отделен ред „Моите канали“.</p>
+    <label class="check"><input type="checkbox" name="providers" value="tv"> Телевизия</label>
+    <label class="field">Адрес на M3U списък (по желание)
+      <input type="text" id="tv_m3u" placeholder="https://…/playlist.m3u" autocomplete="off"></label>
   </section>
 
   <section>
@@ -111,7 +120,7 @@
 const STATE = /*STATE*/null;
 const cfg = (STATE && STATE.config) || {};
 document.getElementById("version").textContent = STATE ? "версия " + STATE.version : "";
-const TEXT = ["rutor_url", "tmdb", "os_key", "os_user", "os_pass", "ss_key", "lan_subs"];
+const TEXT = ["rutor_url", "tmdb", "os_key", "os_user", "os_pass", "ss_key", "lan_subs", "tv_m3u"];
 
 for (const name of ["providers", "subs"]) {
   for (const box of document.querySelectorAll(`input[name=${name}]`)) {

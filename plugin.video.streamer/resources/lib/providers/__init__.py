@@ -8,7 +8,7 @@ from .tpb import Tpb
 from .yts import Yts
 
 # Order of the providers on the start screen.
-PROVIDERS = [Rutor, Yts, Eztv, Tpb, ArchiveOrg, Chitanka, Rulit]
+PROVIDERS = [Tpb, Rutor, Yts, Eztv, ArchiveOrg, Chitanka, Rulit]
 BY_ID = {p.id: p for p in PROVIDERS}
 
 

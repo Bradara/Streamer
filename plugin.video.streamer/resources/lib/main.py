@@ -175,6 +175,8 @@ def root():
             if any(kind in cls.kinds for cls in providers):
                 add_dir("[B]Търсене във всички: %s[/B]" % KIND_LABEL[kind], url_for(action="search_menu", kind=kind))
         title = kodi.ADDON_NAME
+    if kodi.setting_bool("tv_enabled", True):
+        add_dir("[B]Телевизия на живо[/B]", url_for(action="tv", p=""))
     add_dir("[B]Моите книги[/B]", url_for(action="library", p=""))
     if xbmc.Player().isPlayingVideo():
         add_dir("[B]Български субтитри за текущото видео[/B]", url_for(action="subs", p=""), folder=False)
@@ -463,6 +465,54 @@ def play(url, torrent, oindex, sub_info=None):
     xbmcplugin.setResolvedUrl(HANDLE, True, xbmcgui.ListItem(path=path))
 
 
+# ------------------------------------------------------------------ live TV
+
+TV_FLAT_MAX = 60  # a longer playlist is shown by groups
+
+
+def tv_menu(source="", group=""):
+    """source "": the free channels, after a folder for the user's playlist if there is one."""
+    from . import tv
+    title = "Телевизия на живо"
+    if source == "m3u":
+        title = "Моят списък"
+        channels = tv.load_playlist(kodi.setting("tv_m3u"))
+        names = tv.groups(channels)
+        if group:
+            title = group
+            channels = [c for c in channels if c["group"] == group]
+        elif len(channels) > TV_FLAT_MAX and len(names) > 1:
+            for name in names:
+                add_dir(name, url_for(action="tv", source="m3u", group=name))
+            channels = []
+        elif not channels:
+            kodi.notify("Няма канали в M3U списъка")
+    else:
+        if kodi.setting("tv_m3u").strip():
+            add_dir("[B]Моят списък (M3U)[/B]", url_for(action="tv", source="m3u"))
+        channels = tv.CHANNELS
+    for c in channels:
+        add_dir("%s  [COLOR grey]%s[/COLOR]" % (c["name"], c["group"]) if not group else c["name"],
+                url_for(action="tvplay", url=c["url"], name=c["name"], logo=c["logo"],
+                        headers=urllib.parse.urlencode(c["headers"])),
+                thumb=c["logo"] or None, folder=False, playable=True)
+    xbmcplugin.setPluginCategory(HANDLE, title)
+    end("videos")
+
+
+def tv_play(url, name, logo, headers):
+    from . import subs_kodi
+    subs_kodi.forget()  # no subtitle search for live TV
+    li = xbmcgui.ListItem(name, path=url + ("|" + headers if headers else ""))
+    li.getVideoInfoTag().setTitle(name)
+    if logo:
+        li.setArt({"thumb": logo, "icon": logo})
+    if urllib.parse.urlsplit(url).path.lower().endswith(".m3u8"):
+        li.setMimeType("application/vnd.apple.mpegurl")
+        li.setContentLookup(False)
+    xbmcplugin.setResolvedUrl(HANDLE, True, li)
+
+
 def _safe(name):
     return re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "book"
 
@@ -731,6 +781,10 @@ def run():
                             "torrent_name": params.get("tname", ""), "imdb": params.get("imdb", ""),
                             "size": int(params.get("size") or 0)}
             play(params.get("url", ""), params.get("torrent", ""), params.get("oindex", ""), sub_info)
+        elif action == "tv":
+            tv_menu(params.get("source", ""), params.get("group", ""))
+        elif action == "tvplay":
+            tv_play(params["url"], params.get("name", ""), params.get("logo", ""), params.get("headers", ""))
         elif action == "subs":
             from . import subs_kodi
             subs_kodi.choose()
@@ -754,5 +808,5 @@ def run():
         import traceback
         kodi.log(traceback.format_exc(), error=True)
         kodi.notify("Грешка: %s" % e)
-        if action in ("root", "provider", "browse", "results", "item", "library", "search_menu"):
+        if action in ("root", "provider", "browse", "results", "item", "library", "search_menu", "tv"):
             xbmcplugin.endOfDirectory(HANDLE, succeeded=False)

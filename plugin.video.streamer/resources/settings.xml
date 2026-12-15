@@ -6,6 +6,9 @@
         <setting id="elementum_port" type="number" label="Порт на Elementum" default="65220"/>
     </category>
     <category label="Провайдъри">
+        <setting label="The Pirate Bay" type="lsep"/>
+        <setting id="prov_tpb" type="bool" label="Включен" default="true"/>
+        <setting id="tpb_url" type="text" label="Адрес на API (огледало)" default="https://apibay.org" visible="eq(-1,true)"/>
         <setting label="rutor.info" type="lsep"/>
         <setting id="prov_rutor" type="bool" label="Включен" default="true"/>
         <setting id="rutor_url" type="text" label="Адрес (огледало)" default="http://rutor.info" visible="eq(-1,true)"/>
@@ -15,9 +18,6 @@
         <setting label="EZTV (сериали)" type="lsep"/>
         <setting id="prov_eztv" type="bool" label="Включен" default="true"/>
         <setting id="eztv_url" type="text" label="Адрес на API (огледало)" default="https://eztvx.to/api/" visible="eq(-1,true)"/>
-        <setting label="The Pirate Bay" type="lsep"/>
-        <setting id="prov_tpb" type="bool" label="Включен" default="true"/>
-        <setting id="tpb_url" type="text" label="Адрес на API (огледало)" default="https://apibay.org" visible="eq(-1,true)"/>
         <setting label="Internet Archive" type="lsep"/>
         <setting id="prov_archive_org" type="bool" label="Включен" default="true"/>
         <setting id="ia_playback" type="enum" label="Начин на пускане" values="Торент през Elementum|Директно (HTTP)" default="0" visible="eq(-1,true)"/>
@@ -27,6 +27,10 @@
         <setting label="RuLit (български книги)" type="lsep"/>
         <setting id="prov_rulit" type="bool" label="Включен" default="true"/>
         <setting id="rulit_url" type="text" label="Адрес (огледало)" default="https://www.rulit.me" visible="eq(-1,true)"/>
+    </category>
+    <category label="Телевизия">
+        <setting id="tv_enabled" type="bool" label="Телевизия на живо в началното меню" default="true"/>
+        <setting id="tv_m3u" type="text" label="Мой списък с канали (адрес на M3U)" default=""/>
     </category>
     <category label="Информация (TMDB)">
         <setting label="Заглавия, резюмета, постери и актьори от themoviedb.org" type="lsep"/>

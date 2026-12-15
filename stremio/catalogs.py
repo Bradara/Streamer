@@ -50,9 +50,9 @@ ARCHIVE_GENRES = _options(archive_org.CATEGORIES, ("feature_films", "silent_film
 
 # catalog id -> (provider, type, name, genres, paged)
 CATALOGS = {
-    "yts": ("yts", "movie", "YTS", YTS_GENRES, True),
     "tpb_movies": ("tpb", "movie", "The Pirate Bay: филми", TPB_MOVIE_GENRES, False),
     "tpb_series": ("tpb", "series", "The Pirate Bay: сериали", TPB_SERIES_GENRES, False),
+    "yts": ("yts", "movie", "YTS", YTS_GENRES, True),
     "rutor_movies": ("rutor", "movie", "rutor.info: филми", RUTOR_MOVIE_GENRES, True),
     "rutor_series": ("rutor", "series", "rutor.info: сериали", RUTOR_SERIES_GENRES, True),
     "archive": ("archive", "movie", "Internet Archive", ARCHIVE_GENRES, True),
