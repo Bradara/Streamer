@@ -3,6 +3,9 @@
 
     python -m stremio.subserver [folder] [port]        (defaults: F:\\Subtitles, 7001)
 
+    python -m stremio.subserver --install [folder] [port]    start with Windows (hidden), and start now
+    python -m stremio.subserver --uninstall                  do not start with Windows any more
+
 Put the address it prints (http://192.168.x.x:7001) in the add-on's settings, field "Субтитри от
 компютъра". The add-on then offers "От компютъра" for every film and episode; when it is chosen the
 TV asks this server, which picks the best file of the folder for the video: by IMDb id, title, year,
@@ -17,6 +20,7 @@ Nothing leaves the home network: the add-on on Vercel only writes this address i
 import os
 import re
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -203,6 +207,8 @@ def make_app(folder):
 
 class ThreadingServer(ThreadingMixIn, WSGIServer):
     daemon_threads = True
+    # on Windows SO_REUSEADDR would let a second server take the same port without an error
+    allow_reuse_address = os.name != "nt"
 
 
 class Handler(WSGIRequestHandler):
@@ -222,16 +228,84 @@ def lan_ip():
         s.close()
 
 
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "Streamer subserver"
+LOG_FILE = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Streamer", "subserver.log")
+
+
+def _python(name):
+    return os.path.join(os.path.dirname(sys.executable), name)
+
+
+def start_hidden(folder, port):
+    """Start the server without a window; its output goes to LOG_FILE, written anew at each start.
+
+    python.exe rather than pythonw.exe: Windows Firewall allows programs by their path, and
+    python.exe is the one the user allowed when starting the server by hand.
+    """
+    os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
+    with open(LOG_FILE, "w", encoding="utf-8") as log:
+        return subprocess.Popen([_python("python.exe"), "-u", os.path.abspath(__file__), folder, str(port)],
+                                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                env=dict(os.environ, PYTHONUTF8="1"), creationflags=subprocess.CREATE_NO_WINDOW)
+
+
+def port_taken(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def install(folder, port):
+    import winreg
+    command = subprocess.list2cmdline([_python("pythonw.exe"), os.path.abspath(__file__), "--hidden",
+                                       folder, str(port)])
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+        winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ, command)
+    print("Сървърът ще се пуска при влизане в Windows: %s, порт %d" % (folder, port))
+    print("Дневник: %s" % LOG_FILE)
+    if port_taken(port):
+        print("Порт %d вече е зает (сървърът сигурно работи), затова сега не пускам втори." % port)
+    else:
+        start_hidden(folder, port)
+        print("Пуснат е и сега: http://%s:%d" % (lan_ip(), port))
+
+
+def uninstall():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.DeleteValue(key, RUN_NAME)
+        print("Сървърът вече няма да се пуска с Windows. Ако работи сега, остава пуснат.")
+    except FileNotFoundError:
+        print("Сървърът не е бил настроен да се пуска с Windows.")
+
+
 def main():
     args = sys.argv[1:]
+    mode = args.pop(0) if args and args[0].startswith("--") else ""
+    if mode not in ("", "--install", "--uninstall", "--hidden"):
+        sys.exit("Непозната настройка %s" % mode)
+    if mode and os.name != "nt":
+        sys.exit("%s работи само под Windows" % mode)
+    if mode == "--uninstall":
+        return uninstall()
     port = DEFAULT_PORT
     if args and args[-1].isdigit():
         port = int(args.pop())
     folder = os.path.abspath(args[0] if args else DEFAULT_FOLDER)
     if not os.path.isdir(folder):
         sys.exit("Няма папка %s" % folder)
+    if mode == "--install":
+        return install(folder, port)
+    if mode == "--hidden":
+        start_hidden(folder, port)
+        return
     os.makedirs(os.path.join(folder, M3U_FOLDER), exist_ok=True)
-    httpd = make_server("0.0.0.0", port, make_app(folder), server_class=ThreadingServer, handler_class=Handler)
+    try:
+        httpd = make_server("0.0.0.0", port, make_app(folder), server_class=ThreadingServer, handler_class=Handler)
+    except OSError as e:
+        sys.exit("Порт %d е зает, сървърът сигурно вече работи (%s)" % (port, e))
     print("Субтитри от %s (%d файла)" % (folder, len(files(folder))))
     print("Адрес за настройките на добавката: http://%s:%d" % (lan_ip(), port))
     lists = playlists(folder)
