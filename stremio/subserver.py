@@ -7,6 +7,11 @@ Put the address it prints (http://192.168.x.x:7001) in the add-on's settings, fi
 компютъра". The add-on then offers "От компютъра" for every film and episode; when it is chosen the
 TV asks this server, which picks the best file of the folder for the video: by IMDb id, title, year,
 season/episode and closeness to the video's file name. Sub-folders are searched too.
+
+TV playlists: the .m3u / .m3u8 files in the sub-folder M3U are served as one list at /m3u. That address
+(http://192.168.x.x:7001/m3u) goes into the Kodi add-on's settings, Телевизия -> Мой списък с канали.
+Stremio cannot use it: there the list is read by the add-on on Vercel, which does not reach this computer.
+
 Nothing leaves the home network: the add-on on Vercel only writes this address into the list.
 """
 import os
@@ -21,6 +26,7 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "plugin.video.streamer"))
+from resources.lib import tv  # noqa: E402
 from resources.lib.subtitles.release import YEAR, norm_title, season_episode, tokens  # noqa: E402
 from resources.lib.subtitles.textsub import to_kodi  # noqa: E402
 
@@ -32,6 +38,8 @@ TYPES = {"srt": "application/x-subrip", "vtt": "text/vtt", "ass": "text/x-ssa", 
 NOISE = {"bg", "bul", "bulgarian", "sub", "subs", "x264", "x265", "h264", "h265", "hevc", "web", "dl",
          "webrip", "bluray", "brrip", "bdrip", "dvdrip", "hdtv", "720p", "1080p", "2160p", "aac", "ac3"}
 SCAN_TTL = 30
+M3U_FOLDER = "M3U"
+M3U_OPTIONS = {"User-Agent": "http-user-agent", "Referer": "http-referrer", "Origin": "http-origin"}
 
 _scan = {"at": 0, "files": []}
 _scan_lock = threading.Lock()
@@ -49,6 +57,43 @@ def files(folder):
                         found.append((rel, set(tokens(os.path.splitext(rel)[0]))))
             _scan.update(at=time.time(), files=found)
         return _scan["files"]
+
+
+def playlists(folder):
+    """[(file name without extension, its channels)] of the M3U sub-folder, read anew every time."""
+    base = os.path.join(folder, M3U_FOLDER)
+    out = []
+    for name in sorted(os.listdir(base), key=str.lower) if os.path.isdir(base) else []:
+        stem, ext = os.path.splitext(name)
+        if ext.lower() not in (".m3u", ".m3u8"):
+            continue
+        try:
+            with open(os.path.join(base, name), "rb") as fh:
+                data = fh.read()
+        except OSError as e:  # e.g. still being copied
+            sys.stderr.write("m3u %s: %s\n" % (name, e))
+            continue
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode("cp1251", "replace")
+        out.append((stem, tv.parse_m3u(text)))
+    return out
+
+
+def merged_m3u(lists):
+    """One playlist of them all; with several files the file name leads the group of each channel."""
+    lines = ["#EXTM3U"]
+    for stem, channels in lists:
+        for c in channels:
+            group = c["group"]
+            if len(lists) > 1:
+                group = stem if group == tv.NO_GROUP else "%s: %s" % (stem, group)
+            lines.append('#EXTINF:-1 tvg-logo="%s" group-title="%s",%s'
+                         % (c["logo"], re.sub(r'[";]', " ", group), c["name"]))
+            lines += ["#EXTVLCOPT:%s=%s" % (M3U_OPTIONS[k], v) for k, v in c["headers"].items()]
+            lines.append(c["url"])
+    return "\n".join(lines) + "\n"
 
 
 def _int(value):
@@ -136,10 +181,19 @@ def make_app(folder):
                 ("Content-Disposition", 'inline; filename="subtitle.%s"' % ext),
                 ("Cache-Control", "no-cache")])
             return [text.encode("utf-8")]
+        if path.rstrip("/") in ("/m3u", "/m3u.m3u"):
+            lists = playlists(folder)
+            sys.stderr.write("m3u: %s\n" % ", ".join("%s (%d)" % (n, len(c)) for n, c in lists))
+            start_response("200 OK", cors + [("Content-Type", "audio/x-mpegurl; charset=utf-8"),
+                                             ("Cache-Control", "no-cache")])
+            return [merged_m3u(lists).encode("utf-8")]
         if path == "/":
             count = len(files(folder))
+            lists = playlists(folder)
             body = ("<!DOCTYPE html><meta charset=utf-8><title>Streamer субтитри</title>"
-                    "<p>Streamer: %d файла със субтитри в %s</p>" % (count, folder)).encode("utf-8")
+                    "<p>Streamer: %d файла със субтитри в %s</p>"
+                    "<p>M3U списъци: %d, канали: %d (<a href=/m3u>/m3u</a>)</p>"
+                    % (count, folder, len(lists), sum(len(c) for _, c in lists))).encode("utf-8")
             start_response("200 OK", cors + [("Content-Type", "text/html; charset=utf-8")])
             return [body]
         start_response("404 Not Found", cors + [("Content-Type", "text/plain")])
@@ -176,9 +230,14 @@ def main():
     folder = os.path.abspath(args[0] if args else DEFAULT_FOLDER)
     if not os.path.isdir(folder):
         sys.exit("Няма папка %s" % folder)
+    os.makedirs(os.path.join(folder, M3U_FOLDER), exist_ok=True)
     httpd = make_server("0.0.0.0", port, make_app(folder), server_class=ThreadingServer, handler_class=Handler)
     print("Субтитри от %s (%d файла)" % (folder, len(files(folder))))
     print("Адрес за настройките на добавката: http://%s:%d" % (lan_ip(), port))
+    lists = playlists(folder)
+    print("M3U списъци от %s: %d (%d канала)" % (os.path.join(folder, M3U_FOLDER), len(lists),
+                                               sum(len(c) for _, c in lists)))
+    print("Адрес за Kodi (Настройки -> Телевизия -> Мой списък): http://%s:%d/m3u" % (lan_ip(), port))
     print("Спиране: Ctrl+C", flush=True)
     try:
         httpd.serve_forever()
