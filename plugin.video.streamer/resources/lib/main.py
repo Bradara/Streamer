@@ -41,11 +41,11 @@ def add_dir(label, url, thumb=None, plot="", folder=True, playable=False, contex
     if meta:
         apply_meta(li, meta, file_name)
     if stats:
-        text = (meta and meta["plot"]) or plot
+        text = (meta and meta_plot(meta)) or plot
         if text and text.strip() == stats.split("\n")[0].strip():
             text = ""  # the plot is only the torrent name, already the first line
         li.getVideoInfoTag().setPlot("[B]%s[/B]" % stats + ("\n\n" + text if text else ""))
-    elif plot and not (meta and meta["plot"]):
+    elif plot and not (meta and meta_plot(meta)):
         if info_type == "music":
             li.getMusicInfoTag().setComment(plot)
         else:
@@ -100,6 +100,34 @@ def fetch_meta(imdbs):
     return {}
 
 
+def meta_summary(m):
+    """The main facts for the description panel, one per line: genre, duration, release date, rating."""
+    rows = []
+    if m["genres"]:
+        rows.append(("Жанр", ", ".join(m["genres"][:3])))
+    minutes = m["duration"] // 60
+    if minutes:
+        rows.append(("Времетраене", "%d ч %02d мин" % divmod(minutes, 60) if minutes >= 60 else "%d мин" % minutes))
+    date = m["premiered"] or ""
+    if len(date) == 10:
+        rows.append(("Премиера", "%s.%s.%s" % (date[8:10], date[5:7], date[:4])))
+    elif m["year"]:
+        rows.append(("Година", str(m["year"])))
+    if m.get("imdb_rating"):
+        rows.append(("IMDb", "%.1f" % m["imdb_rating"]))
+    elif m["rating"]:
+        rows.append(("TMDB", "%.1f" % m["rating"]))
+    return "\n".join("[COLOR grey]%s:[/COLOR] %s" % row for row in rows)
+
+
+def meta_plot(m):
+    """The description with the main facts above it."""
+    summary = meta_summary(m)
+    if not summary:
+        return m["plot"]
+    return summary + ("\n\n" + m["plot"] if m["plot"] else "")
+
+
 def apply_meta(li, m, file_name=None):
     """Fill a ListItem from TMDB info. file_name: an episode file of a show (season/episode from it)."""
     tag = li.getVideoInfoTag()
@@ -120,8 +148,9 @@ def apply_meta(li, m, file_name=None):
     if not file_name or m["kind"] == "movie":
         tag.setTitle(m["title"])
     tag.setOriginalTitle(m["original_title"])
-    if m["plot"]:
-        tag.setPlot(m["plot"])
+    plot = meta_plot(m)
+    if plot:
+        tag.setPlot(plot)
     if m["tagline"]:
         tag.setTagLine(m["tagline"])
     if m["year"]:
@@ -132,8 +161,13 @@ def apply_meta(li, m, file_name=None):
     tag.setCountries(m["countries"])
     tag.setStudios(m["studios"])
     tag.setDirectors(m["directors"])
+    ratings = {}
     if m["rating"]:
-        tag.setRating(m["rating"], m["votes"], "themoviedb", True)
+        ratings["themoviedb"] = (m["rating"], m["votes"])
+    if m.get("imdb_rating"):
+        ratings["imdb"] = (m["imdb_rating"], m.get("imdb_votes") or 0)
+    if ratings:
+        tag.setRatings(ratings, "imdb" if "imdb" in ratings else "themoviedb")
     if m["duration"]:
         tag.setDuration(m["duration"])
     tag.setIMDBNumber(m["imdb"])

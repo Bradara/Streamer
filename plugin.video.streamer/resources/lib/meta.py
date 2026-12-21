@@ -9,6 +9,8 @@ Pure Python (no Kodi imports) so it can be tested outside Kodi.
 Titles and genres fall back to the original by TMDB itself. An empty overview in the wanted
 language is filled from English, so a lesser-known film still gets a description.
 The key may be a v3 API key or a v4 read access token (Bearer).
+TMDB has only its own rating, so the IMDb rating comes from Cinemeta (Stremio's public
+catalogue of IMDb data, no key needed); without it the IMDb rating is just left out.
 Answers are cached on disk: found titles for CACHE_DAYS, unknown ones for MISS_DAYS.
 """
 import json
@@ -19,6 +21,7 @@ import urllib.error
 from . import net
 
 API = "https://api.themoviedb.org/3/"
+CINEMETA = "https://v3-cinemeta.strem.io/meta/%s/%s.json"
 IMAGE = "https://image.tmdb.org/t/p/"
 FALLBACK_LANG = "en-US"
 CACHE_DAYS = 30
@@ -68,6 +71,8 @@ class Tmdb(object):
                 data = json.load(fh)
         except (OSError, ValueError):
             return False, None
+        if data and "imdb_rating" not in data:
+            return False, None  # cached before the IMDb rating was added
         days = CACHE_DAYS if data else MISS_DAYS
         if time.time() - os.path.getmtime(path) > days * 86400:
             return False, None
@@ -147,7 +152,21 @@ class Tmdb(object):
         if not plot and not self.lang.startswith("en"):
             en = self._get("%s/%s" % (kind, tmdb_id), language=FALLBACK_LANG) or {}
             plot = en.get("overview") or ""
-        return _info(kind, tmdb_id, imdb, d, plot, tagline)
+        info = _info(kind, tmdb_id, imdb, d, plot, tagline)
+        info["imdb_rating"], info["imdb_votes"] = imdb_rating(imdb, kind)
+        return info
+
+
+def imdb_rating(imdb, kind="movie"):
+    """(rating, votes) on IMDb from Cinemeta; (0.0, 0) when it is not known or not reachable."""
+    try:
+        data = net.get_json(CINEMETA % ("movie" if kind == "movie" else "series", imdb), timeout=10)
+        m = (data or {}).get("meta") or {}
+        rating = float(m.get("imdbRating") or 0)
+        votes = int(str(m.get("imdbVotes") or "0").replace(",", "") or 0)
+        return rating, votes
+    except Exception:
+        return 0.0, 0
 
 
 def _image(path, size):

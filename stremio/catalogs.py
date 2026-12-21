@@ -302,6 +302,17 @@ def _apply(m, info):
         m["releaseInfo"] = str(info["year"])
     if info.get("genres"):
         m["genres"] = info["genres"]
+    facts(m, info)
+
+
+def facts(m, info):
+    """Runtime, release date and IMDb rating: Stremio shows them with the genres beside the poster."""
+    if info.get("duration"):
+        m["runtime"] = "%d мин." % (info["duration"] // 60)
+    if len(info.get("premiered") or "") == 10:
+        m["released"] = info["premiered"] + "T00:00:00.000Z"
+    if info.get("imdb_rating"):
+        m["imdbRating"] = "%.1f" % info["imdb_rating"]
 
 
 def tmdb_search(tm, title, year, tv):
@@ -415,8 +426,6 @@ def meta(type_, sid, cfg):
             m["description"] = "%s\n\n%s" % (m["description"], original)
             m["cast"] = [c["name"] for c in info.get("cast") or []][:10]
             m["director"] = info.get("directors") or []
-            if info.get("duration"):
-                m["runtime"] = "%d мин." % (info["duration"] // 60)
         elif prov_name == "rutor" and parsed["titles"]:
             found = tmdb_search(tm, parsed["titles"][0], parsed["year"], type_ == "series")
             if found:
@@ -641,8 +650,7 @@ def imdb_meta(type_, imdb, cfg):
     }
     if info.get("original_title") and info["original_title"] != info["title"]:
         m["description"] = "%s\n\n%s" % (info["original_title"], m["description"])
-    if info.get("duration"):
-        m["runtime"] = "%d мин." % (info["duration"] // 60)
+    facts(m, info)
     if info.get("tagline"):
         m["description"] = "%s\n\n%s" % (m["description"], info["tagline"])
     if want_tv:

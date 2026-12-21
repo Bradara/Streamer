@@ -1,0 +1,9 @@
+# Text files are stored with LF in git
+* text=auto eol=lf
+
+# Binary files: no line-ending conversion
+*.png binary
+*.jpg binary
+*.zip binary
+*.exe binary
+stremio/bin/7zzs binary
