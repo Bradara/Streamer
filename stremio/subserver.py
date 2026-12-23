@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
 """Subtitles from a folder on this computer for Stremio on the TV in the same home network:
 
-    python -m stremio.subserver [folder] [port]        (defaults: F:\\Subtitles, 7001)
+    python -m stremio.subserver [folder] [port]        (default port: 7001;
+                                                        default folder: F:\\Subtitles, on Linux ~/Subtitles)
 
-    python -m stremio.subserver --install [folder] [port]    start with Windows (hidden), and start now
-    python -m stremio.subserver --uninstall                  do not start with Windows any more
+    python -m stremio.subserver --install [folder] [port]    start when the user logs in, and start now
+    python -m stremio.subserver --uninstall                  do not start at login any more
+
+At login it is started by the Run key on Windows and by a systemd user service on Linux.
 
 Put the address it prints (http://192.168.x.x:7001) in the add-on's settings, field "Субтитри от
 компютъра". The add-on then offers "От компютъра" for every film and episode; when it is chosen the
 TV asks this server, which picks the best file of the folder for the video: by IMDb id, title, year,
-season/episode and closeness to the video's file name. Sub-folders are searched too.
+season/episode and closeness to the video's file name. A Bulgarian file, recognised by its text, goes
+before one in another language. Sub-folders are searched too.
 
 TV playlists: the .m3u / .m3u8 files in the sub-folder M3U are served as one list at /m3u. That address
 (http://192.168.x.x:7001/m3u) goes into the Kodi add-on's settings, Телевизия -> Мой списък с канали.
@@ -24,6 +28,7 @@ import subprocess
 import sys
 import threading
 import time
+from functools import lru_cache
 from socketserver import ThreadingMixIn
 from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
@@ -32,9 +37,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "plugin.video.streamer"))
 from resources.lib import tv  # noqa: E402
 from resources.lib.subtitles.release import YEAR, norm_title, season_episode, tokens  # noqa: E402
-from resources.lib.subtitles.textsub import to_kodi  # noqa: E402
+from resources.lib.subtitles.textsub import decode, to_kodi  # noqa: E402
 
-DEFAULT_FOLDER = r"F:\Subtitles"
+DEFAULT_FOLDER = r"F:\Subtitles" if os.name == "nt" else os.path.expanduser("~/Subtitles")
 DEFAULT_PORT = 7001
 SUB_EXT = (".srt", ".sub", ".ass", ".ssa", ".vtt", ".smi")
 TYPES = {"srt": "application/x-subrip", "vtt": "text/vtt", "ass": "text/x-ssa", "ssa": "text/x-ssa",
@@ -148,10 +153,42 @@ def score(rel, toks, want):
     return points
 
 
+@lru_cache(maxsize=1024)
+def _bulgarian(path, mtime, size):
+    with open(path, "rb") as fh:
+        text = decode(fh.read()).lower()
+    cyrillic = len(re.findall("[а-я]", text))
+    other = len(re.findall("[ыэёіїєјљњћђў]", text))  # Russian, Ukrainian, Belarusian, Serbian, Macedonian
+    return cyrillic > len(re.findall("[a-z]", text)) and other * 200 < cyrillic
+
+
+def is_bulgarian(path):
+    """By the text: the file names often do not say the language, or say it wrong."""
+    try:
+        st = os.stat(path)
+        return _bulgarian(path, st.st_mtime_ns, st.st_size)
+    except OSError:  # e.g. deleted since the scan
+        return False
+
+
+def rank(folder, rel, points, want):
+    """Sort key of a file that fits: Bulgarian first, then the points.
+
+    When it is not certain that the file is for this video (no title known, or a film of another
+    year) the points go first and the language only decides between equal ones.
+    """
+    bulgarian = is_bulgarian(os.path.join(folder, rel))
+    sure = bool(want["titles"] or want["imdb"])
+    if want["year"] and want["episode"] is None:
+        years = {int(y) for y in YEAR.findall(os.path.splitext(rel)[0])}
+        sure = sure and (not years or want["year"] in years)
+    return bulgarian and sure, points, bulgarian, rel
+
+
 def best_file(folder, want):
     scored = [(score(rel, toks, want), rel) for rel, toks in files(folder)]
-    scored = [(p, rel) for p, rel in scored if p is not None]
-    return max(scored)[1] if scored else None
+    ranked = [rank(folder, rel, points, want) for points, rel in scored if points is not None]
+    return max(ranked)[-1] if ranked else None
 
 
 def make_app(folder):
@@ -258,7 +295,73 @@ def port_taken(port):
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
+UNIT = "streamer-subserver.service"
+UNIT_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
+                         "systemd", "user", UNIT)
+# Restart: the folder may be on a disk that is not mounted yet
+UNIT_TEXT = """[Unit]
+Description=Streamer subserver (subtitles and M3U lists for the TV)
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%s
+Environment=PYTHONUNBUFFERED=1 PYTHONUTF8=1
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+"""
+
+
+def _unit_arg(arg):
+    """One argument of ExecStart: quoted, with systemd's own special characters escaped."""
+    for char, escaped in (("\\", "\\\\"), ('"', '\\"'), ("%", "%%"), ("$", "$$")):
+        arg = arg.replace(char, escaped)
+    return '"%s"' % arg
+
+
+def _systemctl(*args):
+    try:
+        done = subprocess.run(("systemctl", "--user") + args, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, universal_newlines=True)
+    except FileNotFoundError:
+        sys.exit("Автоматичното пускане иска systemd, а systemctl го няма.")
+    if done.returncode:
+        sys.exit("systemctl --user %s: %s" % (" ".join(args), done.stdout.strip()))
+
+
+def install_systemd(folder, port):
+    command = [sys.executable, os.path.abspath(__file__), folder, str(port)]
+    if os.path.exists(UNIT_FILE):
+        _systemctl("stop", UNIT)  # so that its own port is not reported as taken
+    os.makedirs(os.path.dirname(UNIT_FILE), exist_ok=True)
+    with open(UNIT_FILE, "w", encoding="utf-8") as fh:
+        fh.write(UNIT_TEXT % " ".join(_unit_arg(a) for a in command))
+    _systemctl("daemon-reload")
+    _systemctl("enable", UNIT)
+    print("Сървърът ще се пуска при влизане в системата: %s, порт %d" % (folder, port))
+    print("Дневник: journalctl --user -u %s" % UNIT)
+    if port_taken(port):
+        print("Порт %d вече е зает (сървърът сигурно работи), затова сега не пускам втори." % port)
+    else:
+        _systemctl("start", UNIT)
+        print("Пуснат е и сега: http://%s:%d" % (lan_ip(), port))
+
+
+def uninstall_systemd():
+    if not os.path.exists(UNIT_FILE):
+        print("Сървърът не е бил настроен да се пуска автоматично.")
+        return
+    _systemctl("disable", "--now", UNIT)
+    os.remove(UNIT_FILE)
+    _systemctl("daemon-reload")
+    print("Сървърът е спрян и вече няма да се пуска автоматично.")
+
+
 def install(folder, port):
+    if os.name != "nt":
+        return install_systemd(folder, port)
     import winreg
     command = subprocess.list2cmdline([_python("pythonw.exe"), os.path.abspath(__file__), "--hidden",
                                        folder, str(port)])
@@ -274,6 +377,8 @@ def install(folder, port):
 
 
 def uninstall():
+    if os.name != "nt":
+        return uninstall_systemd()
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
@@ -288,7 +393,7 @@ def main():
     mode = args.pop(0) if args and args[0].startswith("--") else ""
     if mode not in ("", "--install", "--uninstall", "--hidden"):
         sys.exit("Непозната настройка %s" % mode)
-    if mode and os.name != "nt":
+    if mode == "--hidden" and os.name != "nt":
         sys.exit("%s работи само под Windows" % mode)
     if mode == "--uninstall":
         return uninstall()
