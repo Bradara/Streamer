@@ -70,7 +70,9 @@ def enabled_providers():
 def provider(provider_id=None):
     provider_id = provider_id or CURRENT_PROVIDER or enabled_providers()[0].id
     return get_provider(provider_id, base_url=kodi.setting(provider_id + "_url"),
-                        cache_dir=os.path.join(kodi.PROFILE, "cache"))
+                        cache_dir=os.path.join(kodi.PROFILE, "cache"),
+                        username=kodi.setting(provider_id + "_username"),
+                        password=kodi.setting(provider_id + "_password"))
 
 
 # ------------------------------------------------------------------ film information (TMDB)

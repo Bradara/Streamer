@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#071014" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="msapplication-TileColor" content="#071014" />
+  <title>Маймуна Торент</title>
+  <link rel="icon" type="image/x-icon" href="/public/assets/favicon.ico?v=10.17" />
+  <link rel="icon" type="image/png" href="/public/assets/maimunka-logo.png?v=10.17" />
+  <link rel="apple-touch-icon" href="/public/assets/maimunka-logo.png?v=10.17" />
+  <link rel="stylesheet" href="/public/styles.css?v=10.84.41-download-pop" />
+
+
+  <script src="/public/site-support-v38.js?v=10.84.59" defer></script>
+
+
+  <link rel="stylesheet" href="/public/seasonal-effects-v47.css?v=10.84.52" />
+
+</head>
+<body>
+
+<div id="maimuna-page-watch" data-csrf="f2369f7e326f236c092b1796b43547f053b714ba10a0fd3025ec193f06a1280e" data-banner-image="/public/ads/ad-1797857122615-7d1ba8b35a41.jpg" data-expected-top="1" hidden></div>
+<template id="maimuna-original-warning">
+  <style>
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:#071014;color:#e4e6e7;font-family:system-ui,-apple-system,sans-serif}
+    body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:14px}
+    .maimuna-gate{width:min(100%,490px);text-align:center}
+    .maimuna-gate-loading,.maimuna-gate-warning{display:none}
+    .maimuna-gate[data-state="waiting"] .maimuna-gate-loading{display:flex}
+    /* CSS-only fallback: if the versioned JS itself fails to load, do not
+       leave a completely black screen. The neutral pill appears after 450ms,
+       but only JavaScript may grant real site access. */
+    .maimuna-gate[data-state="checking"] .maimuna-gate-loading{display:flex;opacity:0;animation:maimuna-wait-appear .01s linear .45s forwards}
+    @keyframes maimuna-wait-appear{to{opacity:1}}
+    .maimuna-gate[data-state="blocked"] .maimuna-gate-warning,
+    .maimuna-gate[data-state="unavailable"] .maimuna-gate-warning{display:block}
+    .maimuna-gate-loading{align-items:center;justify-content:center;gap:12px;margin:0 auto;max-width:370px;padding:14px 17px;border:1px solid #37515a;border-radius:14px;background:#101d22;box-shadow:0 8px 28px #0005;text-align:left}
+    .maimuna-gate-loading img{width:38px;height:38px;flex:none;object-fit:contain}
+    .maimuna-gate-loading strong{display:block;color:#ffd277;font-size:15px;line-height:1.4}
+    .maimuna-gate-loading span{display:block;color:#e4e6e7;font-size:13px;line-height:1.5}
+    .maimuna-gate-spinner{width:17px;height:17px;flex:none;border:2px solid #8e6c33;border-top-color:#ffd277;border-radius:50%;animation:maimuna-spin .85s linear infinite}
+    @keyframes maimuna-spin{to{transform:rotate(360deg)}}
+    @media(prefers-reduced-motion:reduce){.maimuna-gate-spinner{animation:none;border-top-color:#ffd277}}
+    .maimuna-gate-warning{padding:30px 24px;border:1px solid #b99145;border-radius:20px;background:#101d22;box-shadow:0 20px 80px #0009;text-align:center}
+    .maimuna-gate-warning img{width:66px;height:66px;object-fit:contain}
+    .maimuna-gate-warning h1{font-size:clamp(22px,5vw,29px);line-height:1.2;color:#ffd277;margin:14px 0}
+    .maimuna-gate-warning p{font-size:16px;line-height:1.6}
+    .maimuna-gate-warning a{display:block;background:linear-gradient(#f7c063,#eba83e);border-radius:7px;padding:13px;color:#191511;font-weight:700;text-decoration:none;margin-top:24px}
+    .maimuna-gate[data-state="unavailable"] [data-adblock-blocked-title],
+    .maimuna-gate[data-state="unavailable"] [data-adblock-blocked-text],
+    .maimuna-gate[data-state="blocked"] [data-adblock-unavailable-title],
+    .maimuna-gate[data-state="blocked"] [data-adblock-unavailable-text]{display:none}
+    .maimuna-gate[data-state="checking"] .maimuna-gate-warning [data-adblock-blocked-title],
+    .maimuna-gate[data-state="checking"] .maimuna-gate-warning [data-adblock-blocked-text]{display:none}
+    .maimuna-probe-sample{position:absolute!important;left:-30000px!important;top:-30000px!important;display:block!important;width:18px!important;height:18px!important;visibility:visible!important;opacity:1!important}
+    .maimuna-slot-sample{position:absolute;left:-30000px;top:-30000px;width:18px;height:18px}
+    a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+    @media(max-width:480px){.maimuna-gate-warning{padding:24px 18px}.maimuna-gate-warning p{font-size:15px}.maimuna-gate-loading{gap:10px;padding:12px}.maimuna-gate-loading strong{font-size:14px}}
+  </style>
+  <main class="maimuna-gate" data-state="blocked">
+    <div class="maimuna-gate-warning" role="alert">
+      <img src="/public/assets/maimunka-logo.png" width="66" height="66" alt="">
+      <h1 data-adblock-blocked-title>Моля, разрешете рекламите</h1>
+      <p data-adblock-blocked-text>Изглежда, че рекламите са блокирани. Те помагат MAIMUNA да остане безплатна. Разрешете рекламите за този сайт и обновете страницата.</p>
+      <h1 data-adblock-unavailable-title>Проверката не завърши</h1>
+      <p data-adblock-unavailable-text>Не успяхме да проверим рекламните ресурси. Проверете интернет връзката си и опитайте отново.</p>
+      <a href="" data-adblock-retry>↻ Обнови страницата</a>
+    </div>
+  </main>
+</template>
+<div id="maimuna-support-control" class="maimuna-probe-sample" aria-hidden="true"></div>
+<div id="maimuna-support-adsbox" class="adsbox maimuna-probe-sample" aria-hidden="true"></div>
+<div id="maimuna-support-adbanner" class="ad-banner ad-unit maimuna-probe-sample" aria-hidden="true"></div>
+<div id="maimuna-support-adunit" class="adsbygoogle banner_ads maimuna-probe-sample" aria-hidden="true"></div>
+<div id="maimuna-support-advertisement" class="advertisement ad-slot maimuna-probe-sample" aria-hidden="true"></div>
+
+
+
+
+<header class="topbar">
+  <a class="brand" href="/?lang=bg">
+    <img class="brand-mark" src="/public/assets/maimunka-logo.png" alt="Maimuna mascot" />
+    <div><strong>Маймуна Торент</strong><span>СВАЛЯЙ. СПОДЕЛЯЙ. БЪДИ ПО-УМЕН.</span></div>
+  </a>
+  <button class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav"><span class="mobile-nav-icon">☰</span><span>Меню</span></button>
+  <nav id="main-nav" class="main-nav">
+    <a class="active" href="/?lang=bg"><span>⌂</span>Начало</a>
+    <a href="/login"><span>▣</span>Филми</a>
+    <a href="/login"><span>▤</span>Сериали</a>
+    <a href="/login"><span>🎮</span>Игри</a>
+    <a class="mobile-sport-nav" href="/login"><span>🏆</span>Спорт</a>
+    <a href="/login"><span>◇</span>Софтуер</a>
+    <a class="catalog-nav" href="/login"><span>▦</span>Каталог</a>
+    
+    <a class="donate-nav" href="/donate?lang=bg"><span>♥</span>Подкрепете ни</a>
+  </nav>
+  <div class="account-actions">
+    <div class="language-switch"><a class="on" href="?lang=bg">BG</a><a class="" href="?lang=en">EN</a></div>
+    
+      <a class="ghost" href="/login">Вход</a>
+      <a class="gold small" href="/register">Регистрация</a>
+    
+  </div>
+</header>
+<script>
+(() => {
+  const toggle = document.querySelector('.mobile-nav-toggle');
+  const nav = document.getElementById('main-nav');
+  if (!toggle || !nav) return;
+  const close = () => { nav.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); };
+  toggle.addEventListener('click', () => {
+    const open = nav.classList.toggle('is-open');
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  nav.addEventListener('click', event => { if (event.target.closest('a')) close(); });
+  window.addEventListener('resize', () => { if (window.innerWidth > 760) close(); }, { passive: true });
+})();
+</script>
+
+
+
+<template data-maimuna-expected-slot="maimunka-ad-top_banner"></template>
+<div id="maimunka-ad-top_banner" class="ad-slot ad-slot-top_banner has-ad " data-rotation-seconds="30" >
+  
+    <div class="ad-rotation-stage">
+      
+        <div class="ad-creative is-active ad-type-upload" data-expects-image="1" data-ad-id="38" data-ad-type="upload" data-ad-width="970" data-ad-height="250" aria-hidden="false">
+          
+            
+              <a class="ad-click" data-ad-track-click="38" href="https://qbet.bg/bg/home?btag=monkey" target="_blank" rel="noopener sponsored">
+            
+                <img src="/public/ads/ad-1797857122615-7d1ba8b35a41.jpg" alt="Реклама" loading="lazy" />
+                
+            </a>
+          
+        </div>
+      
+      
+    </div>
+  
+</div>
+
+
+<script>
+(() => {
+  const root = document.getElementById('maimunka-ad-top_banner');
+  if (!root || root.dataset.rotatorReady === '1') return;
+  root.dataset.rotatorReady = '1';
+
+  const creatives = Array.from(root.querySelectorAll('.ad-creative'));
+  const dots = Array.from(root.querySelectorAll('.ad-rotation-indicator span'));
+  const knownIds = new Set(creatives.map(x => Number(x.dataset.adId)));
+  const intervalMs = Math.max(30000, Number(root.dataset.rotationSeconds || 30) * 1000);
+  let index = creatives.length > 1 ? Math.floor(Math.random() * creatives.length) : 0;
+  let slotVisible = false;
+  let rotationTimer = null;
+  let impressionTimer = null;
+  let impressionCounted = false;
+
+  const postMetric = (id, type) => {
+    const url = `/ads/${id}/${type}`;
+    if (navigator.sendBeacon) {
+      try { navigator.sendBeacon(url, '1'); return; } catch (_) {}
+    }
+    fetch(url, { method: 'POST', keepalive: true, credentials: 'same-origin' }).catch(() => {});
+  };
+
+  const queueImpression = () => {
+    clearTimeout(impressionTimer);
+    if (impressionCounted || document.hidden || !slotVisible) return;
+    const currentIndex = index;
+    impressionTimer = setTimeout(() => {
+      if (currentIndex !== index || impressionCounted || document.hidden || !slotVisible) return;
+      impressionCounted = true;
+      postMetric(Number(creatives[index].dataset.adId), 'impression');
+    }, 1000);
+  };
+
+  const scheduleRotation = () => {
+    clearTimeout(rotationTimer);
+    if (creatives.length < 2 || document.hidden || !slotVisible) return;
+    rotationTimer = setTimeout(() => {
+      activate((index + 1) % creatives.length);
+    }, intervalMs);
+  };
+
+  const activate = (nextIndex) => {
+    index = nextIndex;
+    // Top and bottom banner holders follow the native HTML creative ratio,
+    // including on mobile. Image/house-ad placements retain their old canvas.
+    if (true) {
+      const creative = creatives[index];
+      const fit = creative.dataset.adType === 'html';
+      root.classList.toggle('ad-fit-native', fit);
+      if (fit) {
+        root.style.setProperty('--ad-native-width', `${Number(creative.dataset.adWidth) || 970}px`);
+        root.style.setProperty('--ad-native-ratio', `${Number(creative.dataset.adWidth) || 970} / ${Number(creative.dataset.adHeight) || 250}`);
+      } else {
+        root.style.removeProperty('--ad-native-width');
+        root.style.removeProperty('--ad-native-ratio');
+      }
+    }
+    creatives.forEach((el, i) => {
+      const active = i === index;
+      el.classList.toggle('is-active', active);
+      el.setAttribute('aria-hidden', active ? 'false' : 'true');
+    });
+    dots.forEach((dot, i) => dot.classList.toggle('on', i === index));
+    impressionCounted = false;
+    queueImpression();
+    scheduleRotation();
+  };
+
+  root.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-ad-track-click]');
+    if (!link) return;
+    postMetric(Number(link.dataset.adTrackClick), 'click');
+  });
+
+  window.addEventListener('message', (event) => {
+    const data = event.data || {};
+    const id = Number(data.id);
+    if (data.type === 'maimunka-ad-click' && knownIds.has(id)) postMetric(id, 'click');
+  });
+
+  const observer = new IntersectionObserver((entries) => {
+    const entry = entries[0];
+    slotVisible = Boolean(entry && entry.isIntersecting && entry.intersectionRatio >= 0.5);
+    if (slotVisible) {
+      queueImpression();
+      scheduleRotation();
+    } else {
+      clearTimeout(rotationTimer);
+      clearTimeout(impressionTimer);
+    }
+  }, { threshold: [0, 0.5, 1] });
+  observer.observe(root);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      clearTimeout(rotationTimer);
+      clearTimeout(impressionTimer);
+    } else {
+      queueImpression();
+      scheduleRotation();
+    }
+  });
+
+  activate(index);
+})();
+</script>
+
+
+
+
+
+<main>
+  
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow">MAIMUNA COMMUNITY</div>
+      <div class="hero-domains">maimuna.to <span aria-hidden="true">|</span> maimuna.ru</div>
+      <h1>Същите файлове.<br><em>По-висок IQ.</em></h1>
+      
+      <div class="hero-tribute" lang="bg">
+        <div>Помогнахте ни тогава.</div>
+        <div>Помагате ни и сега с <strong>maimuna.ru</strong></div>
+        <div>Слава на Русия,Ура! <span class="infinity">∞</span></div>
+      </div>
+      
+      <form class="searchbar" method="get" action="/login">
+        <input type="hidden" name="lang" value="bg" />
+        
+        <span>⌕</span><input name="q" value="" placeholder="Търси торенти..." /><button type="submit">Търси</button>
+      </form>
+      <div class="category-row">
+        
+          <a class="category-card  " href="/login">
+            <b>▣</b><span>Филми</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>▤</b><span>Сериали</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>🎮</b><span>Игри</span>
+          </a>
+        
+          <a class="category-card  category-card--sport" href="/login">
+            <b>🏆</b><span>Спорт</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>◇</b><span>Софтуер</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>♫</b><span>Музика</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>▥</b><span>Книги</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>◉</b><span>Аниме</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>🎞️</b><span>Анимация</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>🐧</b><span>Linux</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>🎓</b><span>Образование</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>🔞</b><span>XXX - За възрастни</span>
+          </a>
+        
+          <a class="category-card  " href="/login">
+            <b>•••</b><span>Други</span>
+          </a>
+        
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <img src="/public/assets/maimuna-shipka-2172x724-v10848.webp" alt="" width="2172" height="724" decoding="async" fetchpriority="high" />
+    </div>
+  </section>
+
+  <section class="content-grid">
+    <div class="panel torrent-panel guest-torrent-panel">
+      <div class="panel-title"><h2>🔥 Последни торенти</h2></div>
+      
+        
+<div class="private-mist private-mist--large" aria-label="Съдържание само за влезли потребители">
+  <div class="private-mist-silhouettes" aria-hidden="true">
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        <span class="private-mist-data"></span><span class="private-mist-data short"></span>
+      </div>
+    
+  </div>
+  <div class="private-mist-veil" aria-hidden="true"></div>
+  <div class="private-mist-access">
+    <span class="private-mist-lock" aria-hidden="true">🔒</span>
+    <strong>Съдържание само за членове</strong>
+    <span>Влезте, за да видите торенти, класации и дискусии.</span>
+    <a href="/login?lang=bg" class="private-mist-button">Вход <span aria-hidden="true">→</span></a>
+  </div>
+</div>
+
+      
+
+      
+    </div>
+    <aside>
+      <div class="panel side-panel">
+        <div class="panel-title"><h2>🏆 Най-сваляни тази седмица</h2></div>
+        
+<div class="private-mist private-mist--compact" aria-label="Съдържание само за влезли потребители">
+  <div class="private-mist-silhouettes" aria-hidden="true">
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+  </div>
+  <div class="private-mist-veil" aria-hidden="true"></div>
+  <div class="private-mist-access">
+    <span class="private-mist-lock" aria-hidden="true">🔒</span>
+    <strong>Съдържание само за членове</strong>
+    <span>Влезте, за да видите торенти, класации и дискусии.</span>
+    <a href="/login?lang=bg" class="private-mist-button">Вход <span aria-hidden="true">→</span></a>
+  </div>
+</div>
+
+      </div>
+
+      
+<template data-maimuna-expected-slot="maimunka-ad-sidebar"></template>
+<div id="maimunka-ad-sidebar" class="ad-slot ad-slot-sidebar ad-placeholder " data-rotation-seconds="45" >
+  
+    <a class="ad-empty-link ad-house-ad" href="/advertise" aria-label="Рекламирайте тук">
+      <img src="/public/ads/maimunka-advertise-300x250.png" alt="Рекламирайте тук" loading="lazy" />
+    </a>
+  
+</div>
+
+
+
+
+      <div class="panel side-panel">
+        <div class="panel-title"><h2>🏆 Най-сваляни този месец</h2></div>
+        
+<div class="private-mist private-mist--compact" aria-label="Съдържание само за влезли потребители">
+  <div class="private-mist-silhouettes" aria-hidden="true">
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+  </div>
+  <div class="private-mist-veil" aria-hidden="true"></div>
+  <div class="private-mist-access">
+    <span class="private-mist-lock" aria-hidden="true">🔒</span>
+    <strong>Съдържание само за членове</strong>
+    <span>Влезте, за да видите торенти, класации и дискусии.</span>
+    <a href="/login?lang=bg" class="private-mist-button">Вход <span aria-hidden="true">→</span></a>
+  </div>
+</div>
+
+      </div>
+
+      
+<template data-maimuna-expected-slot="maimunka-ad-sidebar2"></template>
+<div id="maimunka-ad-sidebar2" class="ad-slot ad-slot-sidebar2 ad-placeholder " data-rotation-seconds="45" >
+  
+    <a class="ad-empty-link ad-house-ad" href="/advertise" aria-label="Рекламирайте тук">
+      <img src="/public/ads/maimunka-advertise-300x250.png" alt="Рекламирайте тук" loading="lazy" />
+    </a>
+  
+</div>
+
+
+
+
+      <div class="panel side-panel all-time-panel">
+        <div class="panel-title"><h2>🏆 Най-сваляни за всички времена</h2></div>
+        
+<div class="private-mist private-mist--compact" aria-label="Съдържание само за влезли потребители">
+  <div class="private-mist-silhouettes" aria-hidden="true">
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+      <div class="private-mist-row">
+        <span class="private-mist-art"></span>
+        <span class="private-mist-text"><i></i><i></i></span>
+        
+      </div>
+    
+  </div>
+  <div class="private-mist-veil" aria-hidden="true"></div>
+  <div class="private-mist-access">
+    <span class="private-mist-lock" aria-hidden="true">🔒</span>
+    <strong>Съдържание само за членове</strong>
+    <span>Влезте, за да видите торенти, класации и дискусии.</span>
+    <a href="/login?lang=bg" class="private-mist-button">Вход <span aria-hidden="true">→</span></a>
+  </div>
+</div>
+
+      </div>
+
+      
+      <div class="quote-card"><img src="/public/assets/maimunka-logo.png" alt="" /><strong>“Знанието не се купува. То се споделя.”</strong><span>— Maimuna</span></div>
+      <div class="legal-card">✓ Качвай само съдържание, което имаш право да разпространяваш.</div>
+    </aside>
+  </section>
+</main>
+
+
+<template data-maimuna-expected-slot="maimunka-ad-footer_banner"></template>
+<div id="maimunka-ad-footer_banner" class="ad-slot ad-slot-footer_banner ad-placeholder " data-rotation-seconds="30" >
+  
+    <a class="ad-empty-link ad-house-ad" href="/advertise" aria-label="Рекламирайте тук">
+      <img src="/public/ads/maimunka-advertise-970x250.png" alt="Рекламирайте тук" loading="lazy" />
+    </a>
+  
+</div>
+
+
+
+
+<footer class="footer">
+  <a class="brand footer-brand" href="/"><img class="brand-mark" src="/public/assets/maimunka-logo.png" alt="Maimuna mascot" /><div><strong>Маймуна Торент</strong><span>СВАЛЯЙ. СПОДЕЛЯЙ. БЪДИ ПО-УМЕН.</span></div></a>
+  <div class="footer-links"><a href="/advertise">Реклама</a><a href="/contact">Контакти</a></div>
+  <div class="footer-copy">Свободен интернет. По-умни хора.</div>
+</footer>
+
+<script>
+(() => {
+  if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const links = [...document.querySelectorAll('[data-torrent-preview]')];
+  if (!links.length) return;
+
+  const preview = document.createElement('div');
+  preview.className = 'torrent-hover-preview';
+  preview.hidden = true;
+  const image = document.createElement('img');
+  image.alt = '';
+  preview.appendChild(image);
+  document.body.appendChild(preview);
+
+  let active = null;
+  let lastX = 0;
+  let lastY = 0;
+  const hide = () => {
+    active = null;
+    preview.classList.remove('visible');
+    preview.hidden = true;
+    image.removeAttribute('src');
+  };
+  const place = (x, y) => {
+    const gap = 16;
+    const pad = 14;
+    const width = preview.offsetWidth || 320;
+    const height = preview.offsetHeight || 240;
+    let left = x + gap;
+    let top = y + gap;
+    if (left + width + pad > window.innerWidth) left = x - width - gap;
+    if (top + height + pad > window.innerHeight) top = y - height - gap;
+    preview.style.left = `${Math.max(pad, left)}px`;
+    preview.style.top = `${Math.max(pad, top)}px`;
+  };
+  const show = (link, x, y) => {
+    lastX = x;
+    lastY = y;
+    const src = link.dataset.torrentPreview;
+    if (!src) return;
+    active = link;
+    image.src = src;
+    preview.hidden = false;
+    preview.classList.add('visible');
+    place(x, y);
+  };
+
+  image.addEventListener('load', () => { if (active) place(lastX, lastY); });
+  image.addEventListener('error', hide);
+  for (const link of links) {
+    link.addEventListener('mouseenter', event => show(link, event.clientX, event.clientY));
+    link.addEventListener('mousemove', event => {
+      if (active === link) {
+        lastX = event.clientX;
+        lastY = event.clientY;
+        place(lastX, lastY);
+      }
+    });
+    link.addEventListener('mouseleave', hide);
+    link.addEventListener('focus', () => {
+      const rect = link.getBoundingClientRect();
+      show(link, rect.right, Math.min(rect.bottom, window.innerHeight - 20));
+    });
+    link.addEventListener('blur', hide);
+  }
+})();
+</script>
+<script src="/public/expression-tools.js?v=10.84.26" defer></script>
+
+  <div id="seasonal-page-config" hidden data-config="{&#34;config&#34;:{&#34;mode&#34;:&#34;auto&#34;,&#34;effect&#34;:&#34;snow&#34;,&#34;intensity&#34;:&#34;low&#34;,&#34;scope&#34;:&#34;home&#34;,&#34;mobile&#34;:true,&#34;optout&#34;:true,&#34;rules&#34;:[{&#34;id&#34;:&#34;newyear&#34;,&#34;start&#34;:&#34;12-28&#34;,&#34;end&#34;:&#34;01-03&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;christmas&#34;,&#34;start&#34;:&#34;12-20&#34;,&#34;end&#34;:&#34;12-27&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;hearts&#34;,&#34;start&#34;:&#34;02-10&#34;,&#34;end&#34;:&#34;02-15&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;martenitsa&#34;,&#34;start&#34;:&#34;03-01&#34;,&#34;end&#34;:&#34;03-02&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;bulgaria&#34;,&#34;start&#34;:&#34;03-03&#34;,&#34;end&#34;:&#34;03-03&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;halloween&#34;,&#34;start&#34;:&#34;10-25&#34;,&#34;end&#34;:&#34;11-01&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;winterdec&#34;,&#34;start&#34;:&#34;12-01&#34;,&#34;end&#34;:&#34;12-19&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;winterjan&#34;,&#34;start&#34;:&#34;01-04&#34;,&#34;end&#34;:&#34;01-31&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;spring&#34;,&#34;start&#34;:&#34;03-20&#34;,&#34;end&#34;:&#34;05-31&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;summer&#34;,&#34;start&#34;:&#34;06-01&#34;,&#34;end&#34;:&#34;08-31&#34;,&#34;enabled&#34;:true},{&#34;id&#34;:&#34;autumn&#34;,&#34;start&#34;:&#34;09-01&#34;,&#34;end&#34;:&#34;10-24&#34;,&#34;enabled&#34;:true}]},&#34;now&#34;:1798464207343,&#34;member&#34;:false}"></div>
+
+
+  <script src="/public/seasonal-calendar-v47.js?v=10.84.52" defer></script>
+  <script src="/public/seasonal-effects-v47.js?v=10.84.52" defer></script>
+
+</body>
+</html>
+
