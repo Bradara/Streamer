@@ -17,6 +17,7 @@
         <setting id="maimuna_url" type="text" label="Адрес (огледало)" default="https://maimuna.ru" visible="eq(-1,true)"/>
         <setting id="maimuna_username" type="text" label="Потребител" default="" visible="eq(-2,true)"/>
         <setting id="maimuna_password" type="text" option="hidden" label="Парола" default="" visible="eq(-3,true)"/>
+        <setting id="maimuna_server" type="text" label="Адрес на subserver (задължително)" default="" visible="eq(-4,true)"/>
         <setting label="YTS (филми)" type="lsep"/>
         <setting id="prov_yts" type="bool" label="Включен" default="true"/>
         <setting id="yts_url" type="text" label="Адрес на API (огледало)" default="https://movies-api.accel.li/api/v2/" visible="eq(-1,true)"/>

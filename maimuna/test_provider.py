@@ -7,15 +7,12 @@ import sys
 import os
 import types
 
-# Load maimuna.py directly (skipping __init__.py which imports all providers)
 _base_path = os.path.join(os.path.dirname(__file__),
                           "..", "plugin.video.streamer", "resources", "lib",
                           "providers")
-# Create a stub providers.base module
 _base_spec = importlib.util.spec_from_file_location(
     "providers.base", os.path.join(_base_path, "base.py"))
 _base_mod = importlib.util.module_from_spec(_base_spec)
-# providers package stub
 sys.modules["providers"] = types.ModuleType("providers")
 sys.modules["providers.base"] = _base_mod
 _base_spec.loader.exec_module(_base_mod)
@@ -32,9 +29,11 @@ Maimuna = _mai_mod.Maimuna
 def main():
     username = sys.argv[1] if len(sys.argv) > 1 else ""
     password = sys.argv[2] if len(sys.argv) > 2 else ""
+    server = sys.argv[3] if len(sys.argv) > 3 else ""
 
-    print("Creating Maimuna provider (username=%s)" % (username or "anonymous"))
-    prov = Maimuna(username=username, password=password)
+    print("Creating Maimuna provider (username=%s, server=%s)" %
+          (username or "anonymous", server or "none"))
+    prov = Maimuna(username=username, password=password, server=server)
 
     print("\n--- categories() ---")
     for c in prov.categories():

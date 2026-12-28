@@ -72,7 +72,8 @@ def provider(provider_id=None):
     return get_provider(provider_id, base_url=kodi.setting(provider_id + "_url"),
                         cache_dir=os.path.join(kodi.PROFILE, "cache"),
                         username=kodi.setting(provider_id + "_username"),
-                        password=kodi.setting(provider_id + "_password"))
+                        password=kodi.setting(provider_id + "_password"),
+                        server=kodi.setting(provider_id + "_server"))
 
 
 # ------------------------------------------------------------------ film information (TMDB)

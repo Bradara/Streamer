@@ -21,6 +21,7 @@ Stremio cannot use it: there the list is read by the add-on on Vercel, which doe
 
 Nothing leaves the home network: the add-on on Vercel only writes this address into the list.
 """
+import json as _json
 import os
 import re
 import socket
@@ -30,7 +31,7 @@ import threading
 import time
 from functools import lru_cache
 from socketserver import ThreadingMixIn
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -191,11 +192,69 @@ def best_file(folder, want):
     return max(ranked)[-1] if ranked else None
 
 
+try:
+    from maimuna_browser import get_session as _maimuna_session
+except ImportError:
+    _maimuna_session = None
+
+
+def _maimuna(path, q, start_response, cors):
+    if _maimuna_session is None:
+        start_response("503 Service Unavailable", cors + [("Content-Type", "text/plain")])
+        return [b"playwright is not installed on this server"]
+    base_url = q.get("url", "https://maimuna.ru").rstrip("/")
+    username = q.get("user", "")
+    password = q.get("pass", "")
+    try:
+        session = _maimuna_session(base_url, username, password)
+    except RuntimeError as e:
+        start_response("503 Service Unavailable", cors + [("Content-Type", "text/plain")])
+        return [str(e).encode()]
+    action = path[len("/maimuna"):]      # /page, /magnet
+    if action == "/page":
+        page_path = q.get("path", "/")
+        params = {k: v for k, v in q.items()
+                  if k not in ("user", "pass", "url", "path")}
+        try:
+            html = session.get_page(page_path, params or None)
+        except Exception as e:
+            sys.stderr.write("maimuna page %s: %s\n" % (page_path, e))
+            start_response("502 Bad Gateway", cors + [("Content-Type", "text/plain")])
+            return [str(e).encode()]
+        start_response("200 OK", cors + [
+            ("Content-Type", "text/html; charset=utf-8"),
+            ("Cache-Control", "no-cache")])
+        return [html.encode("utf-8")]
+    if action == "/magnet":
+        torrent_id = q.get("id", "")
+        if not torrent_id:
+            start_response("400 Bad Request", cors + [("Content-Type", "text/plain")])
+            return [b"missing id parameter"]
+        try:
+            session.get_page("/torrent/%s" % torrent_id)
+            magnet = session.get_magnet(torrent_id)
+        except Exception as e:
+            sys.stderr.write("maimuna magnet %s: %s\n" % (torrent_id, e))
+            start_response("502 Bad Gateway", cors + [("Content-Type", "text/plain")])
+            return [str(e).encode()]
+        if magnet:
+            start_response("200 OK", cors + [
+                ("Content-Type", "application/json"),
+                ("Cache-Control", "no-cache")])
+            return [_json.dumps({"magnet": magnet}).encode()]
+        start_response("404 Not Found", cors + [("Content-Type", "text/plain")])
+        return [b"magnet not found"]
+    start_response("404 Not Found", cors + [("Content-Type", "text/plain")])
+    return [b"unknown maimuna endpoint"]
+
+
 def make_app(folder):
     def app(environ, start_response):
         path = environ.get("PATH_INFO") or "/"
         q = {k: v[0] for k, v in parse_qs(environ.get("QUERY_STRING") or "").items()}
         cors = [("Access-Control-Allow-Origin", "*")]
+        if path.startswith("/maimuna/"):
+            return _maimuna(path, q, start_response, cors)
         if path.startswith("/match"):
             want = {
                 "imdb": (q.get("imdb") or "").lower(),
@@ -233,10 +292,13 @@ def make_app(folder):
         if path == "/":
             count = len(files(folder))
             lists = playlists(folder)
-            body = ("<!DOCTYPE html><meta charset=utf-8><title>Streamer субтитри</title>"
+            maimuna_ok = "да" if _maimuna_session else "не (няма playwright)"
+            body = ("<!DOCTYPE html><meta charset=utf-8><title>Streamer subserver</title>"
                     "<p>Streamer: %d файла със субтитри в %s</p>"
                     "<p>M3U списъци: %d, канали: %d (<a href=/m3u>/m3u</a>)</p>"
-                    % (count, folder, len(lists), sum(len(c) for _, c in lists))).encode("utf-8")
+                    "<p>Маймуна Торент: %s</p>"
+                    % (count, folder, len(lists), sum(len(c) for _, c in lists),
+                       maimuna_ok)).encode("utf-8")
             start_response("200 OK", cors + [("Content-Type", "text/html; charset=utf-8")])
             return [body]
         start_response("404 Not Found", cors + [("Content-Type", "text/plain")])
