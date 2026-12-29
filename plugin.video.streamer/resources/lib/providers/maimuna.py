@@ -147,12 +147,7 @@ class Maimuna(Provider):
         if not self._session:
             return {"torrent": None, "files": [], "imdb": "", "name": ""}
         page = self._session.get_page("/torrent/%s" % item_id)
-        thumb_m = DETAIL_THUMB_RE.search(page)
         thumb = ""
-        if thumb_m:
-            thumb = thumb_m.group(1)
-            if thumb.startswith("/"):
-                thumb = self.base + thumb
         desc_m = DETAIL_DESC_RE.search(page)
         plot = ""
         if desc_m:
@@ -223,12 +218,7 @@ class Maimuna(Provider):
             q = QUALITY_RE.search(row)
             if q:
                 info_parts.append(q.group(1).upper())
-            preview = PREVIEW_RE.search(row)
             thumb = ""
-            if preview and preview.group(1):
-                thumb = preview.group(1)
-                if thumb.startswith("/"):
-                    thumb = self.base + thumb
             items.append({
                 "id": swarm_id,
                 "title": title,
