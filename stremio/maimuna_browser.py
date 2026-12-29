@@ -8,6 +8,7 @@ All Playwright calls run on a single dedicated thread (the sync API is
 not thread-safe).  Public methods block until the worker completes them.
 """
 import atexit
+import hashlib
 import html as html_mod
 import queue
 import re
@@ -27,6 +28,60 @@ _REAL_PAGE_SEL = (".mobile-torrent-table, .torrent-panel, .torrent-detail, "
                   "h1, form[action='/login']")
 
 _STOP = object()
+
+
+def _bdecode_val(data, pos):
+    ch = data[pos:pos + 1]
+    if ch == b"i":
+        end = data.index(b"e", pos + 1)
+        return int(data[pos + 1:end]), end + 1
+    if ch == b"l":
+        pos += 1
+        items = []
+        while data[pos:pos + 1] != b"e":
+            val, pos = _bdecode_val(data, pos)
+            items.append(val)
+        return items, pos + 1
+    if ch == b"d":
+        pos += 1
+        d = {}
+        while data[pos:pos + 1] != b"e":
+            key, pos = _bdecode_val(data, pos)
+            val, pos = _bdecode_val(data, pos)
+            d[key] = val
+        return d, pos + 1
+    colon = data.index(b":", pos)
+    length = int(data[pos:colon])
+    start = colon + 1
+    return data[start:start + length], start + length
+
+
+def _magnet_from_torrent(data):
+    top, _ = _bdecode_val(data, 0)
+    info = top.get(b"info")
+    if info is None:
+        return None
+    info_start = data.index(b"4:info") + 6
+    info_end = info_start
+    _, info_end = _bdecode_val(data, info_start)
+    info_hash = hashlib.sha1(data[info_start:info_end]).hexdigest()
+    name = info.get(b"name", b"").decode("utf-8", "replace")
+    parts = ["magnet:?xt=urn:btih:" + info_hash]
+    if name:
+        parts.append("dn=" + urllib.parse.quote(name))
+    trackers = top.get(b"announce-list", [])
+    if trackers:
+        for tier in trackers:
+            if isinstance(tier, list):
+                for t in tier:
+                    parts.append("tr=" + urllib.parse.quote(
+                        t.decode("utf-8", "replace") if isinstance(t, bytes) else str(t)))
+            elif isinstance(tier, bytes):
+                parts.append("tr=" + urllib.parse.quote(tier.decode("utf-8", "replace")))
+    elif b"announce" in top:
+        parts.append("tr=" + urllib.parse.quote(
+            top[b"announce"].decode("utf-8", "replace")))
+    return "&".join(parts)
 
 
 class MaimunaSession:
@@ -56,7 +111,8 @@ class MaimunaSession:
         self._pw = sync_playwright().start()
         self._browser = self._pw.chromium.launch(headless=True)
         self._context = self._browser.new_context(
-            user_agent=USER_AGENT, locale="bg-BG")
+            user_agent=USER_AGENT, locale="bg-BG",
+            accept_downloads=True)
         self._page = self._context.new_page()
         self._page.route("**/_access/pulse", lambda r: r.abort())
         self._page.route("**/_access/revoke", lambda r: r.abort())
@@ -132,16 +188,12 @@ class MaimunaSession:
         btn = self._page.query_selector("[data-intent-url]")
         if not btn:
             return None
-        btn.click()
-        time.sleep(5)
-        html2 = self._page.content()
-        m = re.search(r'(magnet:\?[^"<\s]+)', html2)
-        if m:
-            return html_mod.unescape(m.group(1))
-        el = self._page.query_selector('[href^="magnet:"]')
-        if el:
-            return html_mod.unescape(el.get_attribute("href"))
-        return None
+        with self._page.expect_download(timeout=30000) as dl_info:
+            btn.click()
+        dl = dl_info.value
+        torrent_bytes = dl.path().read_bytes()
+        dl.delete()
+        return _magnet_from_torrent(torrent_bytes)
 
     # --- public API (called from WSGI threads) ---
 
